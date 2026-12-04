@@ -1,0 +1,13 @@
+{
+  "params": {
+    "search": "patient.drug.openfda.generic_name:\"ketoprofen\"",
+    "role_breakdown": "ketoprofen"
+  },
+  "retrieved_utc": "2026-12-04T18:03:22+00:00",
+  "total": 13429,
+  "breakdown": {
+    "suspect": 5645,
+    "non_suspect": 7784,
+    "unmatched": 0
+  }
+}

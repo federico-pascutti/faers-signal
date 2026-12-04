@@ -1,0 +1,13 @@
+{
+  "params": {
+    "search": "patient.drug.openfda.generic_name:\"ketoprofen\" AND patient.reaction.reactionmeddrapt.exact:\"GASTRIC ULCER\"",
+    "role_breakdown": "ketoprofen"
+  },
+  "retrieved_utc": "2026-12-04T18:03:24+00:00",
+  "total": 92,
+  "breakdown": {
+    "suspect": 58,
+    "non_suspect": 34,
+    "unmatched": 0
+  }
+}

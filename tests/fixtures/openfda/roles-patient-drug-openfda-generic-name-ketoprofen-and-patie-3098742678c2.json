@@ -1,0 +1,13 @@
+{
+  "params": {
+    "search": "patient.drug.openfda.generic_name:\"ketoprofen\" AND patient.reaction.reactionmeddrapt.exact:\"GASTROINTESTINAL HAEMORRHAGE\"",
+    "role_breakdown": "ketoprofen"
+  },
+  "retrieved_utc": "2026-12-04T17:57:21+00:00",
+  "total": 125,
+  "breakdown": {
+    "suspect": 59,
+    "non_suspect": 66,
+    "unmatched": 0
+  }
+}

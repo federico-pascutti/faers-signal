@@ -18,6 +18,7 @@ class SignalResult:
     ror: Estimate
     chi2: ChiSquare
     ic: Estimate
+    drug_role: str = "any"
 
     @property
     def evans(self) -> bool:
@@ -40,6 +41,7 @@ class SignalResult:
         return {
             "drug": self.drug,
             "event": self.event,
+            "drug_role": self.drug_role,
             "a": t.a,
             "b": t.b,
             "c": t.c,
@@ -63,8 +65,11 @@ class SignalResult:
         }
 
 
-def analyze(table: Table2x2, drug: str = "", event: str = "") -> SignalResult:
+def analyze(
+    table: Table2x2, drug: str = "", event: str = "", drug_role: str = "any"
+) -> SignalResult:
     return SignalResult(
+        drug_role=drug_role,
         drug=drug,
         event=event,
         table=table,

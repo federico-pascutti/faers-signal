@@ -1,0 +1,13 @@
+{
+  "params": {
+    "search": "patient.drug.openfda.generic_name:\"ketoprofen\" AND patient.reaction.reactionmeddrapt.exact:\"MELAENA\"",
+    "role_breakdown": "ketoprofen"
+  },
+  "retrieved_utc": "2026-12-04T18:03:27+00:00",
+  "total": 114,
+  "breakdown": {
+    "suspect": 72,
+    "non_suspect": 42,
+    "unmatched": 0
+  }
+}

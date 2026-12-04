@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 from .groups import DRUG_GROUPS, resolve_drugs
-from .openfda import OpenFDAClient
+from .openfda import DRUG_ROLES, OpenFDAClient, RoleNotFeasibleError
 from .report import format_pair, write_csv, write_markdown
 from .signals import analyze
 from .table import InvalidTableError
@@ -35,6 +35,15 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--top", type=int, metavar="N", help="Los N eventos más reportados con la droga")
     p.add_argument("--out-dir", type=Path, default=Path("salida"), help="Carpeta de salida (default: salida/)")
     p.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE, help=f"Caché de respuestas (default: {DEFAULT_CACHE})")
+    p.add_argument(
+        "--drug-role", choices=DRUG_ROLES, default="any",
+        help="any: la droga cuenta en cualquier rol (default). suspect: solo "
+        "como sospechosa; exige descargar los reportes (ver NOTAS.md)",
+    )
+    p.add_argument(
+        "--max-download", type=int, default=20_000, metavar="N",
+        help="Tope de reportes a descargar con --drug-role suspect (default 20000)",
+    )
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--refresh", action="store_true", help="Ignorar la caché y consultar la API real")
     mode.add_argument("--offline", action="store_true", help="Usar solo la caché, sin red")
@@ -44,20 +53,20 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     mode = "refresh" if args.refresh else "offline" if args.offline else "cache"
-    client = OpenFDAClient(args.cache_dir, mode=mode)
+    client = OpenFDAClient(args.cache_dir, mode=mode, max_reports=args.max_download)
 
     drugs = resolve_drugs(args.drug)
     label = args.drug.strip()
-    events = args.event if args.event else client.top_events(drugs, args.top)
+    events = args.event if args.event else [t for t, _ in client.top_events(drugs, args.top)]
 
     results, skipped = [], []
     for event in events:
         try:
-            table = client.table(drugs, event)
-        except InvalidTableError as exc:
+            table = client.table(drugs, event, drug_role=args.drug_role)
+        except (InvalidTableError, RoleNotFeasibleError) as exc:
             skipped.append((label, event.upper(), str(exc)))
             continue
-        results.append(analyze(table, label, event.upper()))
+        results.append(analyze(table, label, event.upper(), args.drug_role))
 
     for r in results:
         print(format_pair(r), end="\n\n")

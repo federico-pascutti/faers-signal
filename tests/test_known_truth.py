@@ -38,7 +38,7 @@ SENALES_CONOCIDAS = [
 @pytest.mark.known_truth
 @pytest.mark.parametrize("group, event, lo, hi", SENALES_CONOCIDAS)
 def test_prr_en_rango_de_literatura(openfda_client, group, event, lo, hi):
-    t = openfda_client.table(DRUG_GROUPS[group], event)
+    t = openfda_client.table(DRUG_GROUPS[group], event, drug_role="any")
     r = analyze(t, group, event)
     assert lo <= r.prr.value <= hi, (
         f"{group} + {event}: PRR = {r.prr.value:.2f} "
@@ -52,7 +52,7 @@ def test_prr_en_rango_de_literatura(openfda_client, group, event, lo, hi):
 def test_senal_conocida_cumple_los_tres_criterios(openfda_client, group, event, lo, hi):
     """Más allá del valor puntual: una señal establecida tiene que ser
     detectada por los tres criterios."""
-    r = analyze(openfda_client.table(DRUG_GROUPS[group], event), group, event)
+    r = analyze(openfda_client.table(DRUG_GROUPS[group], event, drug_role="any"), group, event)
     assert r.evans, "no cumple Evans"
     assert r.ror_signal, "no cumple el criterio del ROR"
     assert r.ic_signal, "no cumple IC025 > 0"

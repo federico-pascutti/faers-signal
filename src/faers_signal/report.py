@@ -59,7 +59,8 @@ def format_pair(r: SignalResult) -> str:
             f"| **droga**     | a = {t.a:,} | b = {t.b:,} |",
             f"| **otra droga**| c = {t.c:,} | d = {t.d:,} |",
             "",
-            f"N = {t.n:,} · esperado(a) = {t.expected_a:,.1f}",
+            f"N = {t.n:,} · esperado(a) = {t.expected_a:,.1f} · "
+            f"rol de la droga: {r.drug_role}",
             "",
             "| Estadística | Valor (IC 95 %) |",
             "|---|---|",

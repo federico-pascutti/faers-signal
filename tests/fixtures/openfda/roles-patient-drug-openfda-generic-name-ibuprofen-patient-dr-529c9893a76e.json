@@ -1,0 +1,13 @@
+{
+  "params": {
+    "search": "(patient.drug.openfda.generic_name:\"ibuprofen\" patient.drug.openfda.generic_name:\"naproxen\" patient.drug.openfda.generic_name:\"diclofenac\" patient.drug.openfda.generic_name:\"ketoprofen\" patient.drug.openfda.generic_name:\"indomethacin\" patient.drug.openfda.generic_name:\"piroxicam\" patient.drug.openfda.generic_name:\"meloxicam\" patient.drug.openfda.generic_name:\"celecoxib\" patient.drug.openfda.generic_name:\"ketorolac\" patient.drug.openfda.generic_name:\"etodolac\" patient.drug.openfda.generic_name:\"nabumetone\" patient.drug.openfda.generic_name:\"sulindac\") AND patient.reaction.reactionmeddrapt.exact:\"MELAENA\"",
+    "role_breakdown": "celecoxib,diclofenac,etodolac,ibuprofen,indomethacin,ketoprofen,ketorolac,meloxicam,nabumetone,naproxen,piroxicam,sulindac"
+  },
+  "retrieved_utc": "2026-12-04T17:56:40+00:00",
+  "total": 3009,
+  "breakdown": {
+    "suspect": 2422,
+    "non_suspect": 587,
+    "unmatched": 0
+  }
+}
