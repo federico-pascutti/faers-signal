@@ -481,3 +481,61 @@ estimular su reporte.
 - En el eje de rol, el README usa ketoprofeno y piroxicam (las únicas drogas
   donde se pudo medir el PRR completo) y aclara que en los cuatro pares
   conocidos solo se midió el numerador.
+
+## Tarea 7 — Limpieza
+
+`git branch -m master main` hecho. Repetí la prueba de CI: clon limpio,
+instalación **no editable** en un entorno 3.12 nuevo y pytest con la red
+bloqueada. Resultado: 129/129. Lo verifiqué porque ahora el paquete incluye
+un archivo de datos (`event_groups.toml`, declarado en `package-data`) que,
+si faltara en el wheel, rompería la CI.
+
+## Qué quedó superado de la primera tanda
+
+No borré nada de arriba. Para leerlo con contexto:
+- La sección "Conflicto: pytest en verde vs. dejar el test fallando" ya no
+  aplica: el test de anti-TNF se reemplazó (Tarea 4) y pytest está en verde.
+- La "Discrepancia: anti-TNF + tuberculosis" quedó resuelta por tu
+  aclaración (el rango venía de un README) y por los tests A y B.
+- Las preguntas 1 a 5 y 7 de la primera tanda están respondidas o
+  convertidas en tareas. Siguen abiertas la 6 (aspirina, diclofenac tópico),
+  la 8 (enmascaramiento) y la 9 (±20 %), retomadas abajo.
+
+## Estado al cerrar esta tanda
+
+- **pytest: 129 pasados, 0 fallados.** No se ajustó ninguna tolerancia.
+- Tres ejes medidos y en el README.
+- Desvío principal respecto de la consigna: **`--drug-role` tiene default
+  `any`, no `suspect`** (ver Tarea 1). Ninguna otra tarea se desvió.
+
+## Preguntas abiertas
+
+1. **Rol de la droga.** ¿Cómo seguimos con `suspect`? Opciones:
+   (a) dejar `any` por defecto, como está; (b) conseguir una API key (gratis)
+   y aceptar descargas de GB para las clases; (c) pasar a los archivos
+   trimestrales ASCII de FAERS (traen `role_cod` PS/SS/C/I por droga y son la
+   fuente de los estudios publicados), lo que cambia la fuente de datos del
+   proyecto. Mi recomendación: (c) si el eje de rol va a ser central;
+   (a) si el foco sigue siendo openFDA.
+2. **Cociente máx/mín de clase.** ¿Filtramos miembros con pocos casos (p. ej.
+   a < 10) o reportamos además un cociente que tenga en cuenta los IC? Hoy
+   nabumetona (6 casos) define el mínimo en AINEs.
+3. **Indicaciones en el top-N.** `RHEUMATOID ARTHRITIS`, `CROHN^S DISEASE` y
+   `CONDITION AGGRAVATED` aparecen arriba en los anti-TNF. ¿Agregamos una
+   capa de indicación por droga para marcarlas como confusión por
+   indicación?
+4. **Falta de eficacia.** ¿Te parece bien excluirla del ranking? En
+   farmacovigilancia de biológicos y biosimilares es una señal en sí misma.
+5. **Grupos de términos.** ¿Revisás las exclusiones (`RECTAL HAEMORRHAGE`,
+   tests de tamizaje de TB, `PEPTIC ULCER`)? ¿Querés un grupo
+   `peptic_ulcer`?
+6. **Aspirina y diclofenac tópico** en la clase AINEs (pendiente de la
+   primera tanda).
+7. **±20 %** de los AINEs: sigue siendo una elección sin fuente. ¿Lo
+   reemplazamos por tests de regresión como el Test A (valor medido con
+   tolerancia de redondeo)? Sería coherente con el giro del proyecto.
+8. **Enmascaramiento** (pendiente de la primera tanda): con la sensibilidad de
+   clase ya armada, sería natural medirlo como un cuarto eje (excluir de la
+   fila comparadora las drogas con señal fuerte para el mismo evento).
+9. **Subcomandos del CLI.** Mantuve la compatibilidad (sin subcomando =
+   `pairs`). ¿La sacamos para simplificar?
