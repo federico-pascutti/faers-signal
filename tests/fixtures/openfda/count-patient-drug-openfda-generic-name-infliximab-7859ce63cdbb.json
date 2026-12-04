@@ -1,0 +1,111 @@
+{
+  "params": {
+    "search": "patient.drug.openfda.generic_name:\"infliximab\"",
+    "count": "patient.reaction.reactionmeddrapt.exact",
+    "limit": "25"
+  },
+  "retrieved_utc": "2026-12-04T18:17:23+00:00",
+  "total": null,
+  "results": [
+    {
+      "term": "OFF LABEL USE",
+      "count": 53726
+    },
+    {
+      "term": "DRUG INEFFECTIVE",
+      "count": 43176
+    },
+    {
+      "term": "CONDITION AGGRAVATED",
+      "count": 29218
+    },
+    {
+      "term": "ARTHRALGIA",
+      "count": 22210
+    },
+    {
+      "term": "PAIN",
+      "count": 20803
+    },
+    {
+      "term": "INTENTIONAL PRODUCT USE ISSUE",
+      "count": 20032
+    },
+    {
+      "term": "FATIGUE",
+      "count": 19985
+    },
+    {
+      "term": "INFUSION RELATED REACTION",
+      "count": 19818
+    },
+    {
+      "term": "RHEUMATOID ARTHRITIS",
+      "count": 18983
+    },
+    {
+      "term": "PRODUCT USE ISSUE",
+      "count": 14680
+    },
+    {
+      "term": "NAUSEA",
+      "count": 14659
+    },
+    {
+      "term": "RASH",
+      "count": 14608
+    },
+    {
+      "term": "INAPPROPRIATE SCHEDULE OF PRODUCT ADMINISTRATION",
+      "count": 14178
+    },
+    {
+      "term": "HEADACHE",
+      "count": 13559
+    },
+    {
+      "term": "MALAISE",
+      "count": 12872
+    },
+    {
+      "term": "DRUG INTOLERANCE",
+      "count": 12709
+    },
+    {
+      "term": "WEIGHT INCREASED",
+      "count": 12368
+    },
+    {
+      "term": "DIARRHOEA",
+      "count": 12364
+    },
+    {
+      "term": "ALOPECIA",
+      "count": 12303
+    },
+    {
+      "term": "DYSPNOEA",
+      "count": 12122
+    },
+    {
+      "term": "JOINT SWELLING",
+      "count": 12107
+    },
+    {
+      "term": "ABDOMINAL DISCOMFORT",
+      "count": 11317
+    },
+    {
+      "term": "PYREXIA",
+      "count": 11107
+    },
+    {
+      "term": "SYSTEMIC LUPUS ERYTHEMATOSUS",
+      "count": 10961
+    },
+    {
+      "term": "HYPERSENSITIVITY",
+      "count": 10880
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "params": {
+    "search": "patient.drug.openfda.generic_name:\"infliximab\"",
+    "count": "patient.reaction.reactionmeddrapt.exact",
+    "limit": "3"
+  },
+  "retrieved_utc": "2026-12-04T18:17:30+00:00",
+  "total": null,
+  "results": [
+    {
+      "term": "OFF LABEL USE",
+      "count": 53726
+    },
+    {
+      "term": "DRUG INEFFECTIVE",
+      "count": 43176
+    },
+    {
+      "term": "CONDITION AGGRAVATED",
+      "count": 29218
+    }
+  ]
+}
