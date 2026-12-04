@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "patient.drug.openfda.generic_name:\"celecoxib\""
+  },
+  "retrieved_utc": "2026-12-04T18:14:09+00:00",
+  "total": 132412,
+  "results": []
+}

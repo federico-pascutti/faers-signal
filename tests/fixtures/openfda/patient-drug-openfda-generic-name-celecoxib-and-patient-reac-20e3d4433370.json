@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "patient.drug.openfda.generic_name:\"celecoxib\" AND patient.reaction.reactionmeddrapt.exact:\"GASTROINTESTINAL HAEMORRHAGE\""
+  },
+  "retrieved_utc": "2026-12-04T18:14:08+00:00",
+  "total": 1114,
+  "results": []
+}

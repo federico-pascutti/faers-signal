@@ -32,11 +32,21 @@ def load_event_groups() -> dict[str, EventGroup]:
         if set(terms) & set(excluded):
             raise ValueError(f"El grupo {name} incluye y excluye el mismo término")
         groups[name] = EventGroup(name, spec.get("description", ""), terms, excluded)
+    # Un nombre de grupo no puede leerse como un PT: si "tuberculosis" fuera
+    # un grupo, `--event TUBERCULOSIS` (el PT) se resolvería al grupo.
+    # Misma regla que resolve_event: choca si el nombre es el PT en minúsculas.
+    all_terms = {t.lower() for g in groups.values() for t in g.terms + g.excluded}
+    for name in groups:
+        if name in all_terms:
+            raise ValueError(
+                f"El nombre de grupo {name!r} coincide con un Preferred Term; "
+                "renombralo (p. ej. con sufijo _all)"
+            )
     return groups
 
 
 def resolve_event(name: str) -> tuple[str, tuple[str, ...]]:
-    """'tuberculosis' -> ('tuberculosis', (15 PTs)); un PT suelto -> (PT, (PT,))."""
+    """'tuberculosis_all' -> ('tuberculosis_all', (15 PTs)); un PT suelto -> (PT, (PT,))."""
     key = name.strip().lower()
     groups = load_event_groups()
     if key in groups:

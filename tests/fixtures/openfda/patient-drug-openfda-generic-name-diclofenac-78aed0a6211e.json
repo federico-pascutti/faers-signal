@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "patient.drug.openfda.generic_name:\"diclofenac\""
+  },
+  "retrieved_utc": "2026-12-04T18:14:05+00:00",
+  "total": 166951,
+  "results": []
+}

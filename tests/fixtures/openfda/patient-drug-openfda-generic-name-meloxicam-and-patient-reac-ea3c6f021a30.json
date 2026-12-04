@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "patient.drug.openfda.generic_name:\"meloxicam\" AND patient.reaction.reactionmeddrapt.exact:\"GASTRIC ULCER\""
+  },
+  "retrieved_utc": "2026-12-04T18:14:21+00:00",
+  "total": 212,
+  "results": []
+}

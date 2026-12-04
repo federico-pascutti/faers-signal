@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "patient.drug.openfda.generic_name:\"certolizumab pegol\""
+  },
+  "retrieved_utc": "2026-12-04T18:12:56+00:00",
+  "total": 119210,
+  "results": []
+}

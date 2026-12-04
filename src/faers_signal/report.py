@@ -117,3 +117,76 @@ def write_markdown(
         parts += [f"- {d} — {e}: {why}" for d, e, why in skipped]
     path.write_text("\n".join(parts) + "\n", encoding="utf-8")
     return path
+
+
+# --------------------------------------------------------------------------
+# Sensibilidad de clase
+# --------------------------------------------------------------------------
+
+def write_class_csv(s, path: str | Path) -> Path:
+    """Una fila para la clase completa y una por miembro (columna `scope`).
+    Los miembros excluidos del rango llevan el motivo en `range_note`."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    reasons = dict(s.excluded)
+    rows = [{"scope": "class", "range_note": "", **s.class_result.as_row()}]
+    for m in s.members:
+        rows.append({"scope": "member", "range_note": reasons.get(m.drug, ""), **m.as_row()})
+    for drug, why in s.excluded:
+        if drug not in {m.drug for m in s.members}:
+            rows.append({"scope": "member", "range_note": why, "drug": drug})
+    fields = list(rows[0])
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    return path
+
+
+def format_class(s) -> str:
+    c = s.class_result
+    lines = [
+        f"## Sensibilidad de clase — {c.drug} + {c.event}",
+        "",
+        f"Rol de la droga: {c.drug_role}"
+        + (f" · Grupo de eventos ({len(c.event_terms)} PT): {', '.join(c.event_terms)}"
+           if len(c.event_terms) > 1 else ""),
+        "",
+        "| Droga | a | a+b | PRR (IC 95 %) | IC025 | Evans | ROR | IC |",
+        "|---|--:|--:|---|--:|:-:|:-:|:-:|",
+    ]
+    for r, bold in [(c, True)] + [(m, False) for m in sorted(s.members, key=lambda m: -m.prr.value)]:
+        name = f"**{r.drug} (clase completa)**" if bold else r.drug
+        lines.append(
+            f"| {name} | {r.table.a:,} | {r.table.a + r.table.b:,} | {_ci(r.prr)} | "
+            f"{_f(r.ic.lower)} | {_yes(r.evans)} | {_yes(r.ror_signal)} | {_yes(r.ic_signal)} |"
+        )
+    lines += [
+        "",
+        f"**Rango entre miembros:** PRR mínimo {_f(s.prr_min.prr.value)} ({s.prr_min.drug}), "
+        f"máximo {_f(s.prr_max.prr.value)} ({s.prr_max.drug}); "
+        f"cociente máx/mín = **{_f(s.ratio)}**.",
+    ]
+    if s.excluded:
+        lines += ["", "Fuera del rango:"]
+        lines += [f"- {d}: {why}" for d, why in s.excluded]
+    return "\n".join(lines)
+
+
+def write_class_markdown(s, path: str | Path) -> Path:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = "\n".join([
+        "# Sensibilidad del PRR a la composición de la clase — FAERS (openFDA)",
+        "",
+        DISCLAIMER,
+        "",
+        f"Generado: {date.today().isoformat()}.",
+        "",
+        "Si el cociente máx/mín es grande, \"la señal de la clase\" depende de qué "
+        "drogas se incluyan: puede estar arrastrada por uno o dos miembros.",
+        "",
+        format_class(s),
+    ])
+    path.write_text(text + "\n", encoding="utf-8")
+    return path

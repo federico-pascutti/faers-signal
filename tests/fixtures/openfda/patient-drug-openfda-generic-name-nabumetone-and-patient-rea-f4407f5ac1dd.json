@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "patient.drug.openfda.generic_name:\"nabumetone\" AND patient.reaction.reactionmeddrapt.exact:\"MELAENA\""
+  },
+  "retrieved_utc": "2026-12-04T18:14:34+00:00",
+  "total": 7,
+  "results": []
+}
