@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "patient.reaction.reactionmeddrapt.exact:\"GASTROINTESTINAL HAEMORRHAGE\""
+  },
+  "retrieved_utc": "2026-12-04T17:37:19+00:00",
+  "total": 83674,
+  "results": []
+}
