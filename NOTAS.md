@@ -610,3 +610,34 @@ la key en el link.
 - **`--max-download`.** El default pasó de 20.000 a 2.000.000 (~1 h 25 min),
   para que entren las dos clases. El tope ya no protege el disco, protege el
   tiempo: se verifica antes de pedir nada, con la estimación en el mensaje.
+
+## Tarea 2 — La API key solo por variable de entorno
+
+- **Única fuente:** `OPENFDA_API_KEY`. El CLI no tiene `--api-key`, a
+  propósito: un argumento queda en el historial de la shell y en `ps`. El
+  constructor del cliente acepta `api_key=` solo para que los tests usen una
+  key falsa.
+- **La key no queda escrita en ningún lado:**
+  - no está en la URL cacheada, ni en el cursor del punto de control (se usa
+    `strip_api_key`);
+  - no aparece en los mensajes de error (`_redact`);
+  - ante un error de red, la excepción original de `requests`, que trae la
+    URL con la key, no se encadena (`raise ... from None`).
+  Hay un test para cada uno de esos tres caminos.
+- **Si falta la key,** el modo suspect corta con `ApiKeyMissingError` antes
+  de pedir nada que no sea un conteo. El mensaje explica qué hacer: dónde
+  pedirla, que es gratis y solo pide un email, y cómo exportarla. El CLI sale
+  con código 2. Si el desglose por rol ya está en la caché, no hace falta key.
+  Así los tests y la CI siguen corriendo sin key.
+- **Los tests no ven la key real.** Un fixture `autouse` la borra del entorno
+  de cada test. Solo `pytest --refresh-fixtures` la usa, y la lee una única
+  vez al cargar `conftest.py`.
+- **`.gitignore`:** `.env`, `.env.*`, `*.env`, `.envrc`, `*.key`,
+  `*.secret`, `secrets/`, `.openfda*` y `openfda_key*`. También los puntos de
+  control (`partial-*.json`, `*.tmp`), que guardan conteos parciales y no
+  deben versionarse.
+- **Test de fixtures:** ninguna fixture contiene `api_key` ni campos de un
+  reporte crudo, y no hay puntos de control mezclados con ellas.
+- Durante el trabajo, la key que me pasaste estuvo en un archivo con permisos
+  600 en el scratchpad de la sesión, fuera del repo. Se le pasaba al proceso
+  como variable de entorno.
