@@ -287,3 +287,49 @@ de 1,1 a 3,1 veces, coherente con lo que anticipabas. Esto queda codificado en
   agregadas de la primera tanda porque el default no cambió y son del mismo
   día. Un `pytest --refresh-fixtures` completo ahora hace ~450 pedidos (por
   las descargas de rol) y tarda ~20 min sin API key.
+
+## Tarea 2 — Agrupamiento de términos del evento
+
+Los grupos son datos: `src/faers_signal/data/event_groups.toml`. Cada grupo
+tiene `description`, `terms` y `excluded` (lo que se dejó afuera a propósito,
+con el motivo comentado). La CLI acepta un PT suelto o un nombre de grupo en
+`--event`. Las salidas listan los PTs del grupo (columna `event_terms`).
+
+### Tercer eje de sensibilidad: medición (rol any, foto 2026-12-04)
+
+| Par | PT único: a / a+c | PRR (IC95) | Grupo: a / a+c | PRR (IC95) | Cociente |
+|---|---:|---|---:|---|---:|
+| anti-TNF + tuberculosis     | 5 149 / 12 855 | 8,10 (7,82–8,39) | 9 576 / 23 682   | 8,23 (8,02–8,45) | 1,02 |
+| AINEs + hemorragia GI       | 6 975 / 83 674 | 2,38 (2,32–2,44) | 20 513 / 215 888 | 2,74 (2,71–2,78) | 1,15 |
+| AINEs + úlcera gástrica     | 3 709 / 19 028 | 6,33 (6,11–6,56) | 5 158 / 25 524   | 6,62 (6,42–6,82) | 1,05 |
+| AINEs + melena              | —              | —                | —                | —                | n/a  |
+
+Lectura: agrupar casi duplica los casos de tuberculosis, pero el PRR cambia
+un 2 %. Los PTs agregados tienen la misma desproporción que el PT genérico.
+En hemorragia GI el efecto es mayor (+15 %), porque el grupo suma términos
+como hematemesis y hemorragia de úlcera, más específicos del mecanismo de los
+AINEs. **Este eje mueve el PRR mucho menos que los otros dos** y sobre todo
+estrecha el intervalo. Melena es un PT único y no tiene grupo propio (está
+incluida dentro de `gi_haemorrhage`).
+
+### Decisiones
+
+- **Formato TOML** (`tomllib` está en la biblioteca estándar desde 3.11):
+  legible, admite comentarios para justificar inclusiones, y agregar un grupo
+  no toca código.
+- **Tuberculosis**: 15 PTs, latente incluida (lo mencionaste). La miliar no
+  existe como PT en FAERS (es un LLT bajo `DISSEMINATED TUBERCULOSIS`).
+  **Excluí los resultados de pruebas** (`TUBERCULIN TEST POSITIVE`, IGRA
+  positivo, test de complejo M. tuberculosis positivo): son tamizaje, no
+  enfermedad, y en pacientes que van a empezar anti-TNF se hacen por
+  protocolo.
+- **Hemorragia GI**: incluye hematemesis, melena y hematoquecia (signos de
+  sangrado digestivo). **Excluí `RECTAL HAEMORRHAGE`** (43 004 reportes,
+  muchos de causa local) porque dominaría el grupo.
+- **Úlcera gástrica**: incluye `GASTRIC ULCER HELICOBACTER` (95 reportes)
+  porque sigue siendo una úlcera gástrica. **Excluí `PEPTIC ULCER`**
+  (localización no especificada) y `DUODENAL ULCER`. Si te parece, se podría
+  hacer un grupo `peptic_ulcer` aparte.
+- Todos los PTs se verificaron contra openFDA (existen en FAERS). Tres que
+  probé no existen y no están: `MILIARY TUBERCULOSIS`,
+  `TUBERCULOUS PERICARDITIS`, `DUODENAL HAEMORRHAGE`.

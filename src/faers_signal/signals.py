@@ -19,6 +19,7 @@ class SignalResult:
     chi2: ChiSquare
     ic: Estimate
     drug_role: str = "any"
+    event_terms: tuple[str, ...] = ()
 
     @property
     def evans(self) -> bool:
@@ -41,6 +42,7 @@ class SignalResult:
         return {
             "drug": self.drug,
             "event": self.event,
+            "event_terms": ";".join(self.event_terms or (self.event,)),
             "drug_role": self.drug_role,
             "a": t.a,
             "b": t.b,
@@ -66,10 +68,15 @@ class SignalResult:
 
 
 def analyze(
-    table: Table2x2, drug: str = "", event: str = "", drug_role: str = "any"
+    table: Table2x2,
+    drug: str = "",
+    event: str = "",
+    drug_role: str = "any",
+    event_terms: tuple[str, ...] = (),
 ) -> SignalResult:
     return SignalResult(
         drug_role=drug_role,
+        event_terms=tuple(event_terms),
         drug=drug,
         event=event,
         table=table,

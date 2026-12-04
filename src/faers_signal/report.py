@@ -61,6 +61,10 @@ def format_pair(r: SignalResult) -> str:
             "",
             f"N = {t.n:,} · esperado(a) = {t.expected_a:,.1f} · "
             f"rol de la droga: {r.drug_role}",
+            *(
+                ["", f"Grupo de eventos ({len(r.event_terms)} PT): " + ", ".join(r.event_terms)]
+                if len(r.event_terms) > 1 else []
+            ),
             "",
             "| Estadística | Valor (IC 95 %) |",
             "|---|---|",
