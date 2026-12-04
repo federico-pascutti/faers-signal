@@ -725,3 +725,21 @@ titular y el ejemplo no eran del mismo par, y el titular era ruido.
     índice de openFDA.
   - El conteo exacto de la levotiroxina no lo medí (304 mil reportes); el
     README lo dice.
+
+## Tarea 7 — Trabajo futuro: archivos trimestrales de FAERS
+
+- Nueva sección "Trabajo futuro" del README, antes de Referencias. Ahí
+  presento los archivos trimestrales ASCII como la vía para medir el eje de
+  rol exacto a escala completa:
+  - `role_cod` por droga (PS/SS/C/I), un filtro por fila;
+  - deduplicación por `caseid`;
+  - indicaciones desde `INDI`.
+  También están los costos: normalizar nombres de droga, la transición
+  AERS→FAERS de 2012 y el volumen. Los presento como segunda fuente de
+  datos, no como reemplazo de openFDA.
+- Agregué una línea con los otros pendientes (enmascaramiento, indicación,
+  capa mecanística) apuntando a NOTAS. No avancé con ninguno.
+- Un detalle que no verifiqué: si el `drugcharacterization = 1` de openFDA
+  junta PS y SS. Por eso el README dice que los archivos trimestrales
+  "permiten distinguir" sospechosa primaria de secundaria, sin afirmar qué
+  hace openFDA internamente.

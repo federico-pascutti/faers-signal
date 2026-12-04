@@ -353,6 +353,37 @@ nombre genérico; la búsqueda por nombre incluye combinaciones (por ejemplo,
 cada actualización trimestral de FAERS. Ver [NOTAS.md](NOTAS.md) para el detalle de
 cada decisión.
 
+## Trabajo futuro
+
+**Archivos trimestrales de FAERS: el eje de rol exacto a escala completa.**
+La FDA publica FAERS cada trimestre como archivos ASCII delimitados
+(*FAERS Quarterly Data Extract Files*). Son la fuente de la mayoría de los
+estudios publicados y resuelven el problema central de este repo:
+
+- En la tabla `DRUG`, cada droga de cada reporte tiene su propio rol
+  (`role_cod`: PS sospechosa primaria, SS sospechosa secundaria,
+  C concomitante, I interactuante). Contar "solo como sospechosa" pasa a ser
+  un filtro por fila, sin recorrer reportes por la API. Además permite
+  distinguir sospechosa primaria de secundaria, algo que openFDA no ofrece.
+- Con los datos en local, el eje de rol se mide para **cualquier** droga y
+  clase, no solo para las que entran en una corrida de una hora. También se
+  puede cruzar con los otros dos ejes.
+- Permite **deduplicar** por `caseid`, quedándose con la última versión de
+  cada caso; openFDA cuenta reportes, no casos.
+- La tabla `INDI` trae la indicación de cada droga, que es lo que hace falta
+  para tratar la confusión por indicación (por ejemplo, `CROHN^S DISEASE` en
+  el top-N de infliximab).
+
+El costo: los nombres de droga vienen como texto libre (`drugname`,
+`prod_ai`) y hay que normalizarlos a un genérico, algo que openFDA ya hace;
+hay que manejar el cambio de formato de AERS a FAERS (2012); y el volumen es de
+varios GB. Sería una segunda fuente de datos, no un reemplazo: openFDA sigue
+siendo la vía rápida para el rol "cualquiera".
+
+Otros pendientes (detalle en [NOTAS.md](NOTAS.md)): el enmascaramiento como
+cuarto eje, una capa de indicación para el top-N, y una capa de plausibilidad
+mecanística por definir.
+
 ## Referencias
 
 - Evans SJW, Waller PC, Davis S. Use of proportional reporting ratios (PRRs)
