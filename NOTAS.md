@@ -29,3 +29,156 @@ razonable que probé cae dentro de 6,9–7,5, así que sospecho que el rango
 viene de otra versión de FAERS, otra definición de caso o de otra base.
 **Pregunta: ¿de qué publicación salen los rangos?** Sin la fuente no puedo
 alinear la definición de clase ni el período.
+
+---
+
+## ⚠️ Conflicto en la consigna: "pytest en verde" vs. "dejá el test fallando"
+
+La definición de terminado pide pytest en verde, y la instrucción sobre
+verdad conocida pide dejar fallando el test que no caiga en rango. Seguí la
+instrucción específica: **pytest da 85 pasados y 1 fallado**
+(`anti-TNF+tuberculosis`), y por lo tanto **la CI va a quedar en rojo** en
+cuanto subas el repo. No lo marqué `xfail` porque eso sería, en la práctica,
+hacer que pase. Cuando lo decidas, las salidas razonables son:
+(a) cambiar el rango con una fuente que lo justifique, (b) cambiar la
+definición de clase, o (c) marcarlo `xfail(strict=True)` con la explicación.
+
+## Discrepancia con la consigna: el test de especificidad de `d`
+
+La consigna pedía testear que "aumentar `d` no cambia el PRR pero sí el ROR".
+**La primera mitad es falsa algebraicamente**: `d` aparece en el denominador
+del PRR, `c/(c+d)`. Si `d` sube, `c/(c+d)` baja y el PRR **sube**.
+Ejemplo: a=10, b=200, c=300, d=100 000 → d=110 000 sube el PRR un 9,97 %.
+
+No escribí un test que afirme algo falso. Lo que testeé (en `test_ror.py` y
+`test_prr.py`):
+
+- aumentar `a` sube PRR y ROR;
+- aumentar `d` un 10 % cambia el ROR exactamente un 10 % (ROR es lineal en d)
+  y el PRR algo menos (0 < ΔPRR < ΔROR), porque con d ≫ c el cociente
+  c/(c+d) apenas se mueve;
+- multiplicar `c` y `d` por el mismo factor **no** cambia el PRR (lo que sí es
+  invariante: el PRR depende de la proporción de la fila comparadora, no de su
+  tamaño).
+
+**Pregunta:** ¿qué propiedad tenías en mente? Si era "d casi no mueve el PRR
+cuando d ≫ c", se puede testear con una tolerancia explícita.
+
+---
+
+## Decisiones tomadas
+
+### Estadística
+
+1. **Chi-cuadrado con corrección de Yates** por defecto: es la que usa el
+   criterio de Evans (2001). La versión sin corrección está disponible
+   (`yates=False`) y testeada. Si |ad − bc| < N/2 la corrección se trunca en
+   0, igual que scipy.
+2. **Chi-cuadrado sin intervalo**: no es un estimador de efecto, así que en
+   lugar de IC95 se informa el valor p (1 g.l.). Con millones de reportes el
+   p subdesborda a 0; en el reporte se muestra como `< 1e-300`.
+3. **IC95 del PRR**: log-normal, SE = √(1/a − 1/(a+b) + 1/c − 1/(c+d)).
+   **IC95 del ROR**: Woolf, SE = √(1/a + 1/b + 1/c + 1/d). Cuantil normal
+   1,959964.
+4. **IC del BCPNN**: versión de Norén et al. 2013,
+   IC = log2((O + ½)/(E + ½)), con intervalo de credibilidad desde los
+   cuantiles de la Gamma(O + ½, E + ½). No usé la versión original de Bate
+   1998 (priors Beta y aproximación de la varianza): la de 2013 es la
+   formulación más reciente de los mismos autores y es más fácil de explicar. Un test
+   comprueba que IC025 coincide con la aproximación cerrada de Norén
+   (IC − 3,3(O+½)^−½ − 2(O+½)^−3/2) dentro de 0,15.
+5. **a = 0**: se acepta. PRR y ROR valen 0 y sus intervalos son NaN (no se
+   puede tomar log 0). El IC sí está definido gracias al shrinkage.
+6. **d = 0** también se rechaza (además de b = 0 y c = 0, que pedía la
+   consigna): deja el intervalo del ROR indefinido, y en FAERS real indica un
+   error de consulta.
+7. **"a > a+b"**: con celdas no negativas es imposible en la tabla misma, así
+   que la validación vive en `Table2x2.from_marginals(a, n_drug, n_event, N)`,
+   que es como llegan los datos de la API. Ahí también se rechaza a > a+c y
+   marginales que suman más que N.
+
+### Datos (openFDA)
+
+8. **Campo de droga**: `patient.drug.openfda.generic_name`, búsqueda por
+   frase (no `.exact`). Consecuencia: "naproxen" incluye combinaciones como
+   *esomeprazole magnesium and naproxen*, e "ibuprofen" incluye
+   *ibuprofen and famotidine*. Ambas combinan el AINE con un gastroprotector,
+   lo que podría atenuar las señales GI.
+9. **Rol de la droga**: cuenta en cualquier rol (sospechosa, concomitante,
+   interactuante). La alternativa habitual es solo sospechosa
+   (`drugcharacterization:1`); no la implementé todavía.
+10. **Evento**: un único Preferred Term de MedDRA con match exacto. Para
+    tuberculosis eso deja afuera PTs como *pulmonary tuberculosis* o
+    *latent tuberculosis* (ver tabla de sensibilidad arriba).
+11. **N** = todos los reportes del endpoint `drug/event` (21 054 159 al
+    2026-12-04). Los reportes cuyas drogas openFDA no pudo normalizar no
+    tienen `openfda.generic_name` y caen en las filas "otra droga" aunque
+    mencionen la droga; es un sesgo hacia el nulo, chico para drogas comunes.
+12. **Sin deduplicación**: openFDA no deduplica casos (seguimientos y
+    reportes de varias fuentes del mismo caso cuentan aparte).
+13. **Clases de drogas** (`groups.py`):
+    - anti-TNF: infliximab, adalimumab, etanercept, certolizumab pegol,
+      golimumab;
+    - AINEs: ibuprofen, naproxen, diclofenac, ketoprofen, indomethacin,
+      piroxicam, meloxicam, celecoxib, ketorolac, etodolac, nabumetone,
+      sulindac. **Excluí la aspirina** (en FAERS domina su uso antiagregante
+      a dosis baja). Diclofenac incluye las formulaciones tópicas.
+14. **Top-N**: el endpoint `count` se usa solo para ordenar los términos; el
+    `a` de cada par se vuelve a pedir con la misma búsqueda que en el modo de
+    par único, para que ambos modos den números idénticos.
+15. **Términos MedDRA de la consigna**: hemorragia gastrointestinal →
+    `GASTROINTESTINAL HAEMORRHAGE`, úlcera gástrica → `GASTRIC ULCER`,
+    melena → `MELAENA` (MedDRA usa ortografía británica).
+
+### Tests y fixtures
+
+16. **Tolerancia de los valores "~X"** de AINEs: X ± 20 % relativo. La elegí
+    yo; no hay una fuente que la justifique. Los valores observados quedaron
+    a menos del 5 % del centro (2,38 vs 2,5; 6,33 vs 6,3; 4,13 vs 4,2), así
+    que un ±10 % también pasaría. Además de rango, cada señal conocida tiene
+    que cumplir los tres criterios (Evans, ROR e IC): pasan las cuatro.
+17. **Fixtures**: se guarda solo el total (y los términos en las consultas
+    `count`), no reportes individuales, con la consulta y la fecha de
+    descarga. Son una foto del 2026-12-04: al correr
+    `pytest --refresh-fixtures` los valores van a cambiar con la versión de
+    FAERS y los tests de verdad conocida pueden moverse.
+18. **El modo offline falla con un error claro** si falta una fixture, en vez
+    de ir a la red. Así la CI nunca depende de la API.
+
+### Repo
+
+19. **Python**: tu sistema tiene 3.14; armé un entorno 3.12 local en
+    `.venv312/` (ignorado por git) con mamba para correr los tests en la
+    versión pedida. `requires-python = ">=3.12"`, la CI usa 3.12.
+20. **Rama**: el repo no tenía commits; trabajé sobre `master` como estaba.
+    La CI corre en cualquier rama, así que da igual para el workflow, pero si
+    tu rama principal en GitHub va a ser `main`, renombrala antes del push
+    (`git branch -m master main`).
+21. **Licencia MIT** a tu nombre (en `pyproject.toml` y `LICENSE`).
+    Cambiala si preferís otra.
+22. **Sin badge de CI** en el README: necesito la URL del repo en GitHub.
+23. **No escribí la capa de plausibilidad mecanística**, como pediste.
+
+---
+
+## Preguntas abiertas
+
+1. ¿De qué publicación salen los rangos de PRR (anti-TNF + TB 6,9–7,5; AINEs
+   2,5 / 6,3 / 4,2)? Con la fuente puedo alinear período, definición de clase
+   y términos de evento.
+2. ¿Qué querés hacer con el test de anti-TNF que falla (ver opciones arriba)?
+3. ¿Qué propiedad querías para "aumentar d" (ver discrepancia arriba)?
+4. ¿Contar la droga solo cuando es **sospechosa**? Es lo más habitual en
+   farmacovigilancia y reduce el ruido de las concomitantes.
+5. ¿Agrupar eventos (varios PTs, un HLT o una SMQ) en vez de un PT único? El
+   código ya acepta varios PTs por evento (`event_query` con lista), pero el
+   CLI todavía no lo expone.
+6. ¿Incluir la aspirina en AINEs? ¿Excluir diclofenac tópico?
+7. El modo `--top N` devuelve términos que no son eventos clínicos
+   (con infliximab: `OFF LABEL USE`, `DRUG INEFFECTIVE`, `CONDITION AGGRAVATED`) y eventos que
+   son en realidad la indicación (sesgo de indicación). ¿Filtramos una lista
+   de PTs no clínicos?
+8. ¿Querés tratamiento explícito del sesgo de enmascaramiento o del
+   "competition bias" (p. ej. excluir de la fila comparadora las drogas con
+   señales conocidas muy fuertes para el mismo evento)?
+9. ¿Tolerancia del ±20 % para los valores aproximados te parece bien?
