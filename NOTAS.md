@@ -400,3 +400,29 @@ estimular su reporte.
 - **CLI con subcomandos** (`pairs`, `class-sensitivity`). Si el primer
   argumento no es un subcomando se asume `pairs`, para que los ejemplos
   viejos sigan funcionando.
+
+## Tarea 4 — Test de anti-TNF rehecho
+
+- **Borrado:** `test_prr_en_rango_de_literatura[anti-TNF+tuberculosis]`
+  (rango 6,9–7,5 sacado del README de otro repo). anti-TNF + TB sigue en el
+  test de criterios (Evans, ROR e IC): pasa los tres.
+- **Test A** (`test_A_prr_anti_tnf_clasicos_es_el_que_mide_el_pipeline`):
+  lista escrita en el test (`infliximab, adalimumab, etanercept`, sin pasar
+  por `groups.py`), PT `TUBERCULOSIS`, rol `any`. Valor esperado
+  **6,828** = medición de este pipeline sobre las fixtures del 2026-12-04,
+  después de la Tarea 1. Coincide con el 6,83 anterior porque el rol por
+  defecto no cambió (ver Tarea 1); no lo copié de ahí, lo volví a medir.
+  **Tolerancia ±0,0005**: solo el redondeo del valor escrito. Es un test de
+  regresión sobre una foto fija. Si se regeneran las fixtures va a fallar, y
+  tiene que fallar, porque avisa que los números cambiaron. La elegí por ese
+  principio, no para que pase (con el valor exacto en disco pasaría con
+  cualquier tolerancia).
+- **Test B** (`test_B_infliximab_y_etanercept_difieren_mas_de_3_veces`):
+  PRR infliximab / PRR etanercept > 3 (medido 16,04 / 3,08 = 5,2). Agregué una
+  segunda aserción: los IC95 no se solapan (infliximab inferior 15,30 >
+  etanercept superior 3,28), para que el hallazgo no dependa de estimaciones
+  puntuales ruidosas.
+- Docstring de `test_known_truth.py` actualizado: los valores de referencia
+  de AINEs no tienen fuente verificada y el ±20 % es elección del proyecto.
+- **Resultado: pytest 123/123 en verde.** No toqué ninguna tolerancia
+  existente.
