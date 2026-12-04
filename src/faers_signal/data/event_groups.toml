@@ -1,0 +1,72 @@
+# Grupos de Preferred Terms (PT) de MedDRA, definidos por este proyecto.
+#
+# NO son SMQ (Standardised MedDRA Queries): las SMQ son licenciadas. Estas
+# listas son nuestras, explícitas y revisables. Cada término se verificó
+# contra openFDA el 2026-12-04 (existe como PT en FAERS).
+#
+# Para agregar un grupo: una sección nueva con `description`, `terms` y,
+# si hay decisiones de inclusión, `excluded` documentando qué quedó afuera.
+
+[tuberculosis]
+description = "Tuberculosis activa o latente, cualquier localización"
+terms = [
+    "TUBERCULOSIS",
+    "PULMONARY TUBERCULOSIS",
+    "LATENT TUBERCULOSIS",
+    "DISSEMINATED TUBERCULOSIS",       # incluye la miliar (LLT bajo este PT)
+    "EXTRAPULMONARY TUBERCULOSIS",
+    "LYMPH NODE TUBERCULOSIS",
+    "TUBERCULOUS PLEURISY",
+    "TUBERCULOSIS OF CENTRAL NERVOUS SYSTEM",
+    "PERITONEAL TUBERCULOSIS",
+    "TUBERCULOSIS GASTROINTESTINAL",
+    "BONE TUBERCULOSIS",
+    "JOINT TUBERCULOSIS",
+    "TUBERCULOSIS OF GENITOURINARY SYSTEM",
+    "CUTANEOUS TUBERCULOSIS",
+    "TUBERCULOSIS LIVER",
+]
+excluded = [
+    # Resultados de pruebas de tamizaje, no enfermedad:
+    "MYCOBACTERIUM TUBERCULOSIS COMPLEX TEST POSITIVE",
+    "INTERFERON GAMMA RELEASE ASSAY POSITIVE",
+    "TUBERCULIN TEST POSITIVE",
+]
+
+[gi_haemorrhage]
+description = "Hemorragia del tubo digestivo, alta o baja, y sus signos (hematemesis, melena, hematoquecia)"
+terms = [
+    "GASTROINTESTINAL HAEMORRHAGE",
+    "UPPER GASTROINTESTINAL HAEMORRHAGE",
+    "LOWER GASTROINTESTINAL HAEMORRHAGE",
+    "OESOPHAGEAL HAEMORRHAGE",
+    "GASTRIC HAEMORRHAGE",
+    "GASTRIC ULCER HAEMORRHAGE",
+    "DUODENAL ULCER HAEMORRHAGE",
+    "PEPTIC ULCER HAEMORRHAGE",
+    "SMALL INTESTINAL HAEMORRHAGE",
+    "LARGE INTESTINAL HAEMORRHAGE",
+    "HAEMATEMESIS",
+    "MELAENA",
+    "HAEMATOCHEZIA",
+]
+excluded = [
+    # Muy frecuente por causas locales (hemorroides, fisuras) sin relación
+    # con el mecanismo de los AINEs; 43 004 reportes que dominarían el grupo.
+    "RECTAL HAEMORRHAGE",
+]
+
+[gastric_ulcer]
+description = "Úlcera gástrica y sus complicaciones"
+terms = [
+    "GASTRIC ULCER",
+    "GASTRIC ULCER HAEMORRHAGE",
+    "GASTRIC ULCER PERFORATION",
+    "GASTRIC ULCER HAEMORRHAGE, OBSTRUCTIVE",
+    "GASTRIC ULCER HELICOBACTER",
+]
+excluded = [
+    # Localización no especificada o no gástrica:
+    "PEPTIC ULCER",
+    "DUODENAL ULCER",
+]

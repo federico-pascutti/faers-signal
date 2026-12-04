@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "(patient.reaction.reactionmeddrapt.exact:\"GASTRIC ULCER\" patient.reaction.reactionmeddrapt.exact:\"GASTRIC ULCER HAEMORRHAGE\" patient.reaction.reactionmeddrapt.exact:\"GASTRIC ULCER PERFORATION\" patient.reaction.reactionmeddrapt.exact:\"GASTRIC ULCER HAEMORRHAGE, OBSTRUCTIVE\" patient.reaction.reactionmeddrapt.exact:\"GASTRIC ULCER HELICOBACTER\")"
+  },
+  "retrieved_utc": "2026-12-04T18:11:06+00:00",
+  "total": 25524,
+  "results": []
+}

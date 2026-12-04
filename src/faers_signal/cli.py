@@ -10,6 +10,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from .event_groups import load_event_groups, resolve_event
 from .groups import DRUG_GROUPS, resolve_drugs
 from .openfda import DRUG_ROLES, OpenFDAClient, RoleNotFeasibleError
 from .report import format_pair, write_csv, write_markdown
@@ -31,7 +32,11 @@ def build_parser() -> argparse.ArgumentParser:
         + ", ".join(DRUG_GROUPS),
     )
     g = p.add_mutually_exclusive_group(required=True)
-    g.add_argument("--event", action="append", help="Preferred Term de MedDRA (repetible)")
+    g.add_argument(
+        "--event", action="append",
+        help="Preferred Term de MedDRA o nombre de grupo (repetible). Grupos: "
+        + ", ".join(load_event_groups()),
+    )
     g.add_argument("--top", type=int, metavar="N", help="Los N eventos más reportados con la droga")
     p.add_argument("--out-dir", type=Path, default=Path("salida"), help="Carpeta de salida (default: salida/)")
     p.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE, help=f"Caché de respuestas (default: {DEFAULT_CACHE})")
@@ -61,12 +66,13 @@ def main(argv: list[str] | None = None) -> int:
 
     results, skipped = [], []
     for event in events:
+        event_label, terms = resolve_event(event)
         try:
-            table = client.table(drugs, event, drug_role=args.drug_role)
+            table = client.table(drugs, terms, drug_role=args.drug_role)
         except (InvalidTableError, RoleNotFeasibleError) as exc:
-            skipped.append((label, event.upper(), str(exc)))
+            skipped.append((label, event_label, str(exc)))
             continue
-        results.append(analyze(table, label, event.upper(), args.drug_role))
+        results.append(analyze(table, label, event_label, args.drug_role, terms))
 
     for r in results:
         print(format_pair(r), end="\n\n")

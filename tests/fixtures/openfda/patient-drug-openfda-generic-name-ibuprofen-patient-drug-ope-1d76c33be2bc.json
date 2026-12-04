@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "(patient.drug.openfda.generic_name:\"ibuprofen\" patient.drug.openfda.generic_name:\"naproxen\" patient.drug.openfda.generic_name:\"diclofenac\" patient.drug.openfda.generic_name:\"ketoprofen\" patient.drug.openfda.generic_name:\"indomethacin\" patient.drug.openfda.generic_name:\"piroxicam\" patient.drug.openfda.generic_name:\"meloxicam\" patient.drug.openfda.generic_name:\"celecoxib\" patient.drug.openfda.generic_name:\"ketorolac\" patient.drug.openfda.generic_name:\"etodolac\" patient.drug.openfda.generic_name:\"nabumetone\" patient.drug.openfda.generic_name:\"sulindac\") AND (patient.reaction.reactionmeddrapt.exact:\"GASTROINTESTINAL HAEMORRHAGE\" patient.reaction.reactionmeddrapt.exact:\"UPPER GASTROINTESTINAL HAEMORRHAGE\" patient.reaction.reactionmeddrapt.exact:\"LOWER GASTROINTESTINAL HAEMORRHAGE\" patient.reaction.reactionmeddrapt.exact:\"OESOPHAGEAL HAEMORRHAGE\" patient.reaction.reactionmeddrapt.exact:\"GASTRIC HAEMORRHAGE\" patient.reaction.reactionmeddrapt.exact:\"GASTRIC ULCER HAEMORRHAGE\" patient.reaction.reactionmeddrapt.exact:\"DUODENAL ULCER HAEMORRHAGE\" patient.reaction.reactionmeddrapt.exact:\"PEPTIC ULCER HAEMORRHAGE\" patient.reaction.reactionmeddrapt.exact:\"SMALL INTESTINAL HAEMORRHAGE\" patient.reaction.reactionmeddrapt.exact:\"LARGE INTESTINAL HAEMORRHAGE\" patient.reaction.reactionmeddrapt.exact:\"HAEMATEMESIS\" patient.reaction.reactionmeddrapt.exact:\"MELAENA\" patient.reaction.reactionmeddrapt.exact:\"HAEMATOCHEZIA\")"
+  },
+  "retrieved_utc": "2026-12-04T18:11:06+00:00",
+  "total": 20513,
+  "results": []
+}
