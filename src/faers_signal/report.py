@@ -87,11 +87,13 @@ def write_markdown(
     path: str | Path,
     skipped: Sequence[tuple[str, str, str]] = (),
     source_note: str = "",
+    excluded_non_clinical: Sequence[tuple[str, int]] = (),
 ) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     if not results and not skipped:
         raise ValueError("No hay resultados para escribir")
+    flagged = [r.event for r in results if r.non_clinical]
     parts = [
         "# Reporte de desproporcionalidad — FAERS (openFDA)",
         "",
@@ -112,6 +114,26 @@ def write_markdown(
         )
     for r in results:
         parts += ["", format_pair(r)]
+    if flagged:
+        parts += [
+            "",
+            "## Términos no clínicos incluidos",
+            "",
+            "Estos pares se analizaron, pero el término no describe un evento "
+            "adverso clínico (columna `non_clinical` del CSV): "
+            + ", ".join(flagged) + ".",
+        ]
+    if excluded_non_clinical:
+        parts += [
+            "",
+            "## Términos no clínicos excluidos del ranking",
+            "",
+            "Aparecieron entre los más reportados pero no se analizaron por no ser "
+            "eventos adversos clínicos (lista en `nonclinical.py`; usar "
+            "`--include-non-clinical` para incluirlos):",
+            "",
+        ]
+        parts += [f"- {term} ({count:,} reportes)" for term, count in excluded_non_clinical]
     if skipped:
         parts += ["", "## Pares no calculables", ""]
         parts += [f"- {d} — {e}: {why}" for d, e, why in skipped]
@@ -189,4 +211,16 @@ def write_class_markdown(s, path: str | Path) -> Path:
         format_class(s),
     ])
     path.write_text(text + "\n", encoding="utf-8")
+    return path
+
+
+def write_ranking_csv(ranking: Sequence[dict], path: str | Path) -> Path:
+    """El ranking top-N completo tal como lo devolvió la API, con la bandera
+    `non_clinical` y si el término se analizó (`included`)."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=["rank", "term", "count", "non_clinical", "included"])
+        writer.writeheader()
+        writer.writerows(ranking)
     return path

@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "patient.reaction.reactionmeddrapt.exact:\"ARTHRALGIA\""
+  },
+  "retrieved_utc": "2026-12-04T18:17:26+00:00",
+  "total": 416216,
+  "results": []
+}

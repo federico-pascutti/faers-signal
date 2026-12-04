@@ -20,6 +20,7 @@ class SignalResult:
     ic: Estimate
     drug_role: str = "any"
     event_terms: tuple[str, ...] = ()
+    non_clinical: bool = False
 
     @property
     def evans(self) -> bool:
@@ -44,6 +45,7 @@ class SignalResult:
             "event": self.event,
             "event_terms": ";".join(self.event_terms or (self.event,)),
             "drug_role": self.drug_role,
+            "non_clinical": self.non_clinical,
             "a": t.a,
             "b": t.b,
             "c": t.c,
@@ -73,8 +75,10 @@ def analyze(
     event: str = "",
     drug_role: str = "any",
     event_terms: tuple[str, ...] = (),
+    non_clinical: bool = False,
 ) -> SignalResult:
     return SignalResult(
+        non_clinical=non_clinical,
         drug_role=drug_role,
         event_terms=tuple(event_terms),
         drug=drug,

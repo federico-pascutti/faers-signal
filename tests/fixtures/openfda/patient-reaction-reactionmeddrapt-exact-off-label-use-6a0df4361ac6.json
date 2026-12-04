@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "patient.reaction.reactionmeddrapt.exact:\"OFF LABEL USE\""
+  },
+  "retrieved_utc": "2026-12-04T18:17:31+00:00",
+  "total": 876518,
+  "results": []
+}

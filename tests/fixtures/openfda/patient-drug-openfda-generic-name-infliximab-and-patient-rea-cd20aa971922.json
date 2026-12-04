@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "patient.drug.openfda.generic_name:\"infliximab\" AND patient.reaction.reactionmeddrapt.exact:\"DRUG INEFFECTIVE\""
+  },
+  "retrieved_utc": "2026-12-04T18:17:35+00:00",
+  "total": 43176,
+  "results": []
+}

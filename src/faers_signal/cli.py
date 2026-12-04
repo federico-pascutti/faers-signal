@@ -15,6 +15,7 @@ from pathlib import Path
 
 from .event_groups import load_event_groups, resolve_event
 from .groups import DRUG_GROUPS, resolve_drugs
+from .nonclinical import ALL_NON_CLINICAL, is_non_clinical
 from .openfda import DRUG_ROLES, OpenFDAClient, RoleNotFeasibleError
 from .report import (
     format_class,
@@ -23,6 +24,7 @@ from .report import (
     write_class_markdown,
     write_csv,
     write_markdown,
+    write_ranking_csv,
 )
 from .sensitivity import class_sensitivity
 from .signals import analyze
@@ -69,7 +71,12 @@ def build_parser() -> argparse.ArgumentParser:
     _common(pairs)
     g = pairs.add_mutually_exclusive_group(required=True)
     g.add_argument("--event", action="append", help=EVENT_HELP + ", ".join(load_event_groups()) + " (repetible)")
-    g.add_argument("--top", type=int, metavar="N", help="Los N eventos más reportados con la droga")
+    g.add_argument("--top", type=int, metavar="N", help="Los N eventos clínicos más reportados con la droga")
+    pairs.add_argument(
+        "--include-non-clinical", action="store_true",
+        help="En --top, no excluir términos no clínicos (OFF LABEL USE, DRUG "
+        "INEFFECTIVE, ...). Siempre se marcan en la columna non_clinical.",
+    )
 
     cls = sub.add_parser(
         "class-sensitivity",
@@ -94,7 +101,28 @@ def run_pairs(args) -> int:
     client = _client(args)
     drugs = resolve_drugs(args.drug)
     label = args.drug.strip()
-    events = args.event if args.event else [t for t, _ in client.top_events(drugs, args.top)]
+    ranking, excluded_nc = [], []
+    if args.event:
+        events = args.event
+    else:
+        # Pedimos de más para que, tras excluir los no clínicos, queden N.
+        # Sin API key openFDA acepta hasta 100 términos en un `count`.
+        fetch_n = args.top if args.include_non_clinical else min(args.top + len(ALL_NON_CLINICAL), 100)
+        events = []
+        for rank, (term, count) in enumerate(client.top_events(drugs, max(fetch_n, args.top)), 1):
+            nc = is_non_clinical(term)
+            include = len(events) < args.top and (args.include_non_clinical or not nc)
+            if include:
+                events.append(term)
+            elif nc and len(events) < args.top:
+                excluded_nc.append((term, count))
+            ranking.append({"rank": rank, "term": term, "count": count,
+                            "non_clinical": nc, "included": include})
+        for term, count in excluded_nc:
+            print(f"[no clínico, excluido del ranking] {term} ({count:,} reportes)", file=sys.stderr)
+        if len(events) < args.top:
+            print(f"Aviso: solo {len(events)} eventos clínicos entre los primeros "
+                  f"{len(ranking)} términos.", file=sys.stderr)
 
     results, skipped = [], []
     for event in events:
@@ -104,7 +132,11 @@ def run_pairs(args) -> int:
         except (InvalidTableError, RoleNotFeasibleError) as exc:
             skipped.append((label, event_label, str(exc)))
             continue
-        results.append(analyze(table, label, event_label, args.drug_role, terms))
+        nc = any(is_non_clinical(t) for t in terms)
+        if nc and args.event:
+            print(f"Aviso: {event_label} no es un evento adverso clínico; se analiza "
+                  "igual porque se pidió explícitamente.", file=sys.stderr)
+        results.append(analyze(table, label, event_label, args.drug_role, terms, nc))
 
     for r in results:
         print(format_pair(r), end="\n\n")
@@ -122,8 +154,12 @@ def run_pairs(args) -> int:
         args.out_dir / f"{stem}.md",
         skipped,
         source_note=f"Drogas consultadas: {', '.join(drugs)}.",
+        excluded_non_clinical=excluded_nc,
     )
     print(f"Escrito: {csv_path}\nEscrito: {md_path}")
+    if ranking:
+        rk = write_ranking_csv(ranking, args.out_dir / f"{stem}_ranking.csv")
+        print(f"Escrito: {rk}")
     return 0
 
 

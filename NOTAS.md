@@ -426,3 +426,38 @@ estimular su reporte.
   de AINEs no tienen fuente verificada y el ±20 % es elección del proyecto.
 - **Resultado: pytest 123/123 en verde.** No toqué ninguna tolerancia
   existente.
+
+## Tarea 5 — Términos no clínicos en el top-N
+
+- Lista explícita en `src/faers_signal/nonclinical.py`, en cuatro categorías:
+  uso del producto/error de medicación, falta de eficacia, calidad del
+  producto/dispositivo, y exposición sin evento. 22 términos. Los vi en
+  rankings reales (infliximab, adalimumab, ibuprofeno) o son variantes
+  directas de esos.
+- **Por defecto** `--top N` devuelve N eventos *clínicos*: pide a la API N + 22
+  términos (máximo 100, el tope sin API key) y saltea los no clínicos.
+- **Nada se descarta en silencio.** Los términos salteados se imprimen en
+  stderr, aparecen en la sección "excluidos del ranking" del Markdown y se
+  guardan en `faers_<droga>_ranking.csv`: el ranking completo de la API con
+  las columnas `non_clinical` e `included`. El CSV de resultados tiene la
+  columna `non_clinical`.
+- `--include-non-clinical` los analiza y los marca como `True`.
+- Si se pide un término no clínico **explícitamente** con `--event`, se
+  analiza (lo pidió el usuario), se marca, y se avisa en stderr.
+- Si después de excluir quedan menos de N eventos clínicos, se avisa.
+
+### Decisiones
+
+- **Falta de eficacia** (`DRUG INEFFECTIVE`, `TREATMENT FAILURE`, …) entra en
+  la lista, como pediste. Ojo: en farmacovigilancia regulatoria la falta de
+  eficacia *es* reportable (p. ej. puede indicar un problema de calidad o de
+  biosimilitud). Se excluye acá porque no es toxicidad.
+- **No filtré `CONDITION AGGRAVATED` ni las indicaciones** (`RHEUMATOID
+  ARTHRITIS`, `CROHN^S DISEASE`, `PSORIASIS`), que aparecen arriba en los
+  anti-TNF. Son clínicas, pero confundidas por indicación: el paciente tiene
+  la enfermedad por la que toma la droga. Filtrarlas exige saber la indicación
+  de cada droga, que es otra capa. Queda como pregunta.
+- **`DRUG INTOLERANCE`** quedó como clínico (describe una reacción, aunque
+  vaga).
+- openFDA escribe el apóstrofo como `^` (`CROHN^S DISEASE`). No lo toqué; lo
+  anoto por si alguien busca `CROHN'S DISEASE` y no encuentra nada.

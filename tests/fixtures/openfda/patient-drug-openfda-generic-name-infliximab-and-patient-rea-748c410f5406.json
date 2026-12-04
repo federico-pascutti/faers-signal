@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "patient.drug.openfda.generic_name:\"infliximab\" AND patient.reaction.reactionmeddrapt.exact:\"ARTHRALGIA\""
+  },
+  "retrieved_utc": "2026-12-04T18:17:27+00:00",
+  "total": 22210,
+  "results": []
+}

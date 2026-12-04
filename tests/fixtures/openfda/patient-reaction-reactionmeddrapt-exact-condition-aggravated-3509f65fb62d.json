@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "patient.reaction.reactionmeddrapt.exact:\"CONDITION AGGRAVATED\""
+  },
+  "retrieved_utc": "2026-12-04T18:17:23+00:00",
+  "total": 304345,
+  "results": []
+}
