@@ -10,7 +10,7 @@ from faers_signal.groups import DRUG_GROUPS
 
 def test_grupos_minimos_existen():
     groups = load_event_groups()
-    for name in ("tuberculosis", "gi_haemorrhage", "gastric_ulcer"):
+    for name in ("tuberculosis_all", "gi_haemorrhage", "gastric_ulcer"):
         assert name in groups and len(groups[name].terms) > 1
 
 
@@ -23,15 +23,18 @@ def test_datos_de_grupos_son_validos():
 
 
 def test_resolve_event_grupo_y_termino_suelto():
-    label, terms = resolve_event("Tuberculosis")
-    assert label == "tuberculosis" and "PULMONARY TUBERCULOSIS" in terms
+    label, terms = resolve_event("tuberculosis_all")
+    assert label == "tuberculosis_all" and "PULMONARY TUBERCULOSIS" in terms
+    # El PT "TUBERCULOSIS" sigue siendo un PT suelto, no el grupo
+    assert resolve_event("TUBERCULOSIS") == ("TUBERCULOSIS", ("TUBERCULOSIS",))
+    assert resolve_event("tuberculosis") == ("TUBERCULOSIS", ("TUBERCULOSIS",))
     assert resolve_event("melaena") == ("MELAENA", ("MELAENA",))
 
 
 @pytest.mark.parametrize(
     "drug_group, term, group",
     [
-        ("tnf_inhibitors", "TUBERCULOSIS", "tuberculosis"),
+        ("tnf_inhibitors", "TUBERCULOSIS", "tuberculosis_all"),
         ("nsaids", "GASTROINTESTINAL HAEMORRHAGE", "gi_haemorrhage"),
         ("nsaids", "GASTRIC ULCER", "gastric_ulcer"),
     ],
@@ -55,3 +58,24 @@ def test_cli_acepta_nombre_de_grupo(tmp_path, capsys):
     assert "gastric_ulcer" in out and "Grupo de eventos (5 PT)" in out
     csv_text = (tmp_path / "faers_nsaids.csv").read_text()
     assert "GASTRIC ULCER PERFORATION" in csv_text  # event_terms
+
+
+def test_nombre_de_grupo_no_puede_ser_un_pt(monkeypatch):
+    import faers_signal.event_groups as eg
+
+    toml = '[tuberculosis]\ndescription = "x"\nterms = ["TUBERCULOSIS"]\n'
+
+    class Fake:
+        def joinpath(self, _):
+            return self
+
+        def read_text(self, _):
+            return toml
+
+    monkeypatch.setattr(eg, "files", lambda _: Fake())
+    eg.load_event_groups.cache_clear()
+    try:
+        with pytest.raises(ValueError, match="coincide con un Preferred Term"):
+            eg.load_event_groups()
+    finally:
+        eg.load_event_groups.cache_clear()

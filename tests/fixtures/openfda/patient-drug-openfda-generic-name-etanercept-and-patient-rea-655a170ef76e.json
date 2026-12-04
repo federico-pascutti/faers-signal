@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "patient.drug.openfda.generic_name:\"etanercept\" AND (patient.reaction.reactionmeddrapt.exact:\"TUBERCULOSIS\" patient.reaction.reactionmeddrapt.exact:\"PULMONARY TUBERCULOSIS\" patient.reaction.reactionmeddrapt.exact:\"LATENT TUBERCULOSIS\" patient.reaction.reactionmeddrapt.exact:\"DISSEMINATED TUBERCULOSIS\" patient.reaction.reactionmeddrapt.exact:\"EXTRAPULMONARY TUBERCULOSIS\" patient.reaction.reactionmeddrapt.exact:\"LYMPH NODE TUBERCULOSIS\" patient.reaction.reactionmeddrapt.exact:\"TUBERCULOUS PLEURISY\" patient.reaction.reactionmeddrapt.exact:\"TUBERCULOSIS OF CENTRAL NERVOUS SYSTEM\" patient.reaction.reactionmeddrapt.exact:\"PERITONEAL TUBERCULOSIS\" patient.reaction.reactionmeddrapt.exact:\"TUBERCULOSIS GASTROINTESTINAL\" patient.reaction.reactionmeddrapt.exact:\"BONE TUBERCULOSIS\" patient.reaction.reactionmeddrapt.exact:\"JOINT TUBERCULOSIS\" patient.reaction.reactionmeddrapt.exact:\"TUBERCULOSIS OF GENITOURINARY SYSTEM\" patient.reaction.reactionmeddrapt.exact:\"CUTANEOUS TUBERCULOSIS\" patient.reaction.reactionmeddrapt.exact:\"TUBERCULOSIS LIVER\")"
+  },
+  "retrieved_utc": "2026-12-04T18:12:54+00:00",
+  "total": 1699,
+  "results": []
+}

@@ -7,7 +7,7 @@
 # Para agregar un grupo: una sección nueva con `description`, `terms` y,
 # si hay decisiones de inclusión, `excluded` documentando qué quedó afuera.
 
-[tuberculosis]
+[tuberculosis_all]
 description = "Tuberculosis activa o latente, cualquier localización"
 terms = [
     "TUBERCULOSIS",

@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "patient.drug.openfda.generic_name:\"etanercept\""
+  },
+  "retrieved_utc": "2026-12-04T18:12:55+00:00",
+  "total": 597169,
+  "results": []
+}

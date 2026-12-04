@@ -333,3 +333,68 @@ incluida dentro de `gi_haemorrhage`).
 - Todos los PTs se verificaron contra openFDA (existen en FAERS). Tres que
   probé no existen y no están: `MILIARY TUBERCULOSIS`,
   `TUBERCULOUS PERICARDITIS`, `DUODENAL HAEMORRHAGE`.
+
+## Tarea 3 — Sensibilidad de clase como función
+
+`faers_signal.sensitivity.class_sensitivity(client, drugs, event_terms,
+class_label=..., drug_role=...)` devuelve un `ClassSensitivity` con:
+- `class_result`: el par con la clase completa;
+- `members`: un resultado por droga;
+- `prr_min`, `prr_max`, `ratio` (máx/mín);
+- `excluded`: los miembros que no entran al rango, con el motivo.
+
+La lógica de resumen (`summarize`) es pura, sin red, y está testeada con
+tablas calculadas a mano. Subcomando:
+`faers-signal class-sensitivity --drug <clase> --event <PT|grupo>`.
+Escribe `class_<clase>_<evento>.csv` (una fila `class` y una por `member`) y
+el `.md`. Sin subcomando, el CLI sigue funcionando como antes (`pairs`).
+
+### Segundo eje de sensibilidad: medición (rol any, foto 2026-12-04)
+
+| Clase + evento | PRR clase | PRR mín (droga) | PRR máx (droga) | máx/mín |
+|---|---|---|---|---:|
+| anti-TNF + TUBERCULOSIS (PT)       | 8,10 | 3,08 (etanercept) | 16,04 (infliximab) | 5,20 |
+| anti-TNF + tuberculosis_all (grupo) | 8,23 | 2,65 (etanercept) | 17,80 (infliximab) | 6,72 |
+| AINEs + GASTROINTESTINAL HAEMORRHAGE | 2,38 | 0,94 (nabumetone, a=24) | 3,85 (indomethacin) | 4,10 |
+| AINEs + GASTRIC ULCER              | 6,33 | 1,03 (nabumetone, a=6) | 7,61 (ketoprofen) | 7,37 |
+| AINEs + MELAENA                    | 4,13 | 1,04 (nabumetone, a=7) | 8,15 (ketoprofen) | 7,83 |
+
+Detalle por droga (anti-TNF + TUBERCULOSIS, PT único):
+
+| Droga | a | a+b | PRR (IC95) |
+|---|--:|--:|---|
+| infliximab | 2 059 | 247 395 | 16,04 (15,30–16,81) |
+| golimumab | 495 | 86 570 | 9,70 (8,87–10,61) |
+| certolizumab pegol | 427 | 119 210 | 6,03 (5,48–6,64) |
+| adalimumab | 1 567 | 724 555 | 3,90 (3,69–4,11) |
+| etanercept | 1 062 | 597 169 | 3,08 (2,90–3,28) |
+
+Lectura: el PRR de la clase anti-TNF es un promedio ponderado por volumen
+de reportes. Adalimumab y etanercept aportan el 82 % de los reportes de la
+clase y tienen los PRR más bajos, así que la "señal de clase" (8,10) no
+describe a ningún miembro: infliximab duplica ese valor y etanercept queda
+en menos de la mitad. Hay una explicación biológica plausible (anticuerpos
+monoclonales vs. proteína de fusión receptora), pero **no está en el
+alcance de este repo** (es la capa mecanística que vamos a definir juntos).
+También es posible un sesgo de notoriedad: la advertencia de TB de
+infliximab es la más antigua.
+
+### Decisiones y advertencias
+
+- **El cociente máx/mín usa estimaciones puntuales y no tiene en cuenta la
+  precisión.** En AINEs el mínimo lo pone nabumetona con 6–24 casos, cuyo
+  IC95 incluye 1. Un miembro chico con un PRR ruidoso puede inflar el
+  cociente. No agregué un filtro por tamaño (sería otra decisión del
+  analista), pero cada fila lleva su `a` y su IC para leerlo.
+- **Miembros con a = 0** se reportan pero quedan fuera del rango (el cociente
+  sería infinito), con el motivo en `range_note`. **Miembros con tabla
+  inválida** también se listan con el motivo. Nada se descarta en silencio.
+- **Bug encontrado y corregido:** con el grupo llamado `tuberculosis`,
+  `--event TUBERCULOSIS` (el PT) se resolvía al grupo, porque la búsqueda
+  ignora mayúsculas. El grupo se renombró a **`tuberculosis_all`** y el
+  cargador ahora rechaza cualquier nombre de grupo igual a un PT conocido.
+  Limitación: solo puede comparar contra los PTs listados en el TOML, no
+  contra todo MedDRA.
+- **CLI con subcomandos** (`pairs`, `class-sensitivity`). Si el primer
+  argumento no es un subcomando se asume `pairs`, para que los ejemplos
+  viejos sigan funcionando.
