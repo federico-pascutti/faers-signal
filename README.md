@@ -10,6 +10,77 @@ Detector de señales de desproporcionalidad sobre **FAERS** (FDA Adverse Event
 Reporting System), consultado a través de la API pública de
 [openFDA](https://open.fda.gov/apis/drug/event/).
 
+**La tesis del proyecto:** el PRR de un mismo par droga-evento cambia mucho
+según tres decisiones del analista: el rol de la droga, la composición de la
+clase y el agrupamiento de términos del evento. Este repo mide cuánto.
+
+## Sensibilidad del análisis
+
+Todas las cifras son de la foto de openFDA del **2026-12-04** (las fixtures de
+`tests/fixtures/openfda/`). Si se regeneran, cambian.
+
+### 1. Rol de la droga: ¿cuenta como sospechosa o en cualquier rol?
+
+En FAERS cada droga de un reporte tiene un rol: sospechosa, concomitante o
+interactuante. Contar también las concomitantes agrega a la fila de la droga
+reportes donde nadie la señaló como responsable.
+
+| Droga + evento | PRR, cualquier rol (IC95) | PRR, solo sospechosa (IC95) | Cociente |
+|---|---|---|---:|
+| ketoprofeno + hemorragia GI   | 2,34 (1,97–2,79) | 2,63 (2,04–3,39)   | 1,12 |
+| ketoprofeno + úlcera gástrica | 7,61 (6,21–9,34) | 11,40 (8,82–14,73) | 1,50 |
+| ketoprofeno + melena          | 8,15 (6,79–9,79) | 12,23 (9,71–15,39) | 1,50 |
+| piroxicam + hemorragia GI     | 2,83 (2,25–3,56) | 6,39 (4,75–8,58)   | 2,26 |
+| piroxicam + úlcera gástrica   | 6,06 (4,35–8,43) | 14,38 (9,49–21,78) | 2,37 |
+| piroxicam + melena            | 3,29 (2,16–4,99) | 10,16 (6,41–16,08) | 3,09 |
+
+Solo el 42 % de los reportes de ketoprofeno y el 26 % de los de piroxicam los
+tienen como sospechosos. Contar concomitantes diluye la señal hasta 3 veces.
+
+**Limitación importante de openFDA:** la API no puede filtrar el rol de *una*
+droga concreta. `generic_name:"x" AND drugcharacterization:1` devuelve los
+reportes donde *alguna* droga es sospechosa: para la levotiroxina eso es el
+99,8 % de sus reportes. Esa consulta no filtra y no da ningún error. Por eso
+`--drug-role suspect` descarga los reportes y mira el rol droga por droga. Es
+exacto pero caro (~29 KB por reporte). Para las clases completas no es viable
+(el denominador anti-TNF pesa ~46 GB), así que el **default es
+`--drug-role any`**. En los cuatro pares conocidos solo se pudo medir la
+composición del numerador: de 71 % a 99 % de los casos tienen la droga como
+sospechosa (ver [NOTAS.md](NOTAS.md)).
+
+### 2. Composición de la clase: ¿la señal es de la clase o de un miembro?
+
+`faers-signal class-sensitivity` calcula el PRR de la clase completa y el de
+cada droga por separado:
+
+| Clase + evento | PRR clase | PRR mínimo | PRR máximo | máx/mín |
+|---|---|---|---|---:|
+| anti-TNF + TUBERCULOSIS          | 8,10 | 3,08 (etanercept)  | 16,04 (infliximab) | 5,2 |
+| AINEs + GASTROINTESTINAL HAEMORRHAGE | 2,38 | 0,94 (nabumetone)  | 3,85 (indomethacin) | 4,1 |
+| AINEs + GASTRIC ULCER            | 6,33 | 1,03 (nabumetone)  | 7,61 (ketoprofen)  | 7,4 |
+| AINEs + MELAENA                  | 4,13 | 1,04 (nabumetone)  | 8,15 (ketoprofen)  | 7,8 |
+
+El PRR de la clase anti-TNF (8,10) no describe a ninguno de sus miembros:
+infliximab duplica ese valor, y etanercept y adalimumab (los de más reportes)
+quedan en menos de la mitad. Los IC95 de infliximab y etanercept no se tocan.
+Advertencia: el cociente usa estimaciones puntuales. En AINEs el mínimo lo
+pone nabumetona, con 6 a 24 casos y un IC95 que incluye 1.
+
+### 3. Agrupamiento de términos: ¿un Preferred Term o un grupo?
+
+| Clase + evento | PT único: a | PRR (IC95) | Grupo: a | PRR (IC95) | Cociente |
+|---|--:|---|--:|---|---:|
+| anti-TNF + tuberculosis | 5 149 | 8,10 (7,82–8,39) | 9 576 (`tuberculosis_all`, 15 PT) | 8,23 (8,02–8,45) | 1,02 |
+| AINEs + hemorragia GI   | 6 975 | 2,38 (2,32–2,44) | 20 513 (`gi_haemorrhage`, 13 PT) | 2,74 (2,71–2,78) | 1,15 |
+| AINEs + úlcera gástrica | 3 709 | 6,33 (6,11–6,56) | 5 158 (`gastric_ulcer`, 5 PT) | 6,62 (6,42–6,82) | 1,05 |
+
+Agrupar casi duplica los casos de tuberculosis, pero el PRR cambia un 2 %. Es
+el eje que menos mueve el PRR: sobre todo gana precisión.
+
+**En resumen:** sobre estos datos, la composición de la clase (hasta ×7,8) y
+el rol de la droga (hasta ×3,1) mueven el PRR mucho más que el agrupamiento
+de términos (hasta ×1,15).
+
 ## Qué hace
 
 Dado un par droga-evento (o una droga y sus N eventos más reportados):
@@ -33,10 +104,44 @@ Dado un par droga-evento (o una droga y sus N eventos más reportados):
 
 4. Escribe un **CSV** (una fila por par) y un **reporte Markdown** legible.
 
+5. Mide la sensibilidad del PRR a la composición de una clase
+   (`class-sensitivity`).
+
 La droga puede ser un nombre genérico (`ibuprofen`), varios separados por coma
 (`ibuprofen,naproxen`) o una clase predefinida (`nsaids`, `tnf_inhibitors`;
 ver [`groups.py`](src/faers_signal/groups.py)). El evento es un *Preferred Term*
-de MedDRA, en inglés (`MELAENA`, `GASTRIC ULCER`).
+de MedDRA en inglés (`MELAENA`, `GASTRIC ULCER`) o el nombre de un grupo de
+términos.
+
+### Grupos de términos de evento
+
+Los grupos están en
+[`src/faers_signal/data/event_groups.toml`](src/faers_signal/data/event_groups.toml):
+`tuberculosis_all` (15 PT), `gi_haemorrhage` (13 PT) y `gastric_ulcer` (5 PT).
+**Son listas de este proyecto, no SMQ de MedDRA** (las SMQ son licenciadas).
+Cada una dice explícitamente qué términos incluye y cuáles se excluyeron a
+propósito y por qué (por ejemplo, los tests de tamizaje de tuberculosis o
+`RECTAL HAEMORRHAGE`). Para agregar un grupo alcanza con editar el TOML.
+
+### Términos no clínicos
+
+`--top N` devuelve por defecto los N eventos **clínicos** más reportados. Los
+términos que no describen un evento adverso se excluyen del ranking. Son 22,
+listados explícitamente en
+[`src/faers_signal/nonclinical.py`](src/faers_signal/nonclinical.py), en
+cuatro categorías:
+
+- **uso del producto:** `OFF LABEL USE`, `PRODUCT USE ISSUE`,
+  `INCORRECT DOSE ADMINISTERED`, …
+- **falta de eficacia:** `DRUG INEFFECTIVE`, `TREATMENT FAILURE`, …
+- **calidad del producto o dispositivo:** `PRODUCT QUALITY ISSUE`,
+  `DEVICE ISSUE`
+- **exposición sin evento:** `NO ADVERSE EVENT`, `EXPOSURE DURING PREGNANCY`, …
+
+Nunca se descartan en silencio. Se listan en el reporte y en stderr, y el
+ranking completo se guarda en `<salida>_ranking.csv` con las columnas
+`non_clinical` e `included`. Con `--include-non-clinical` se analizan y
+quedan marcados.
 
 ## Instalación
 
@@ -56,12 +161,20 @@ guarda en la caché.
 ## Uso
 
 ```bash
-# Un par, o varios eventos para la misma droga
-faers-signal --drug nsaids --event MELAENA --event "GASTRIC ULCER"
+# Un par, o varios eventos (PT o grupo) para la misma droga
+faers-signal pairs --drug nsaids --event MELAENA --event gastric_ulcer
 
-# Los 10 eventos más reportados con infliximab
-faers-signal --drug infliximab --top 10
+# Los 10 eventos clínicos más reportados con infliximab
+faers-signal pairs --drug infliximab --top 10
+
+# PRR de la clase completa vs. cada droga por separado
+faers-signal class-sensitivity --drug tnf_inhibitors --event TUBERCULOSIS
+
+# Contar la droga solo como sospechosa (descarga reportes; solo drogas chicas)
+faers-signal pairs --drug piroxicam --event MELAENA --drug-role suspect
 ```
+
+Sin subcomando se asume `pairs`.
 
 Salida en pantalla (extracto, datos de openFDA del 2026-12-04):
 
@@ -73,7 +186,7 @@ Salida en pantalla (extracto, datos de openFDA del 2026-12-04):
 | **droga**     | a = 3,009 | b = 772,826 |
 | **otra droga**| c = 19,022 | d = 20,259,302 |
 
-N = 21,054,159 · esperado(a) = 811.8
+N = 21,054,159 · esperado(a) = 811.8 · rol de la droga: any
 
 | Estadística | Valor (IC 95 %) |
 |---|---|
@@ -93,7 +206,9 @@ Y escribe `salida/faers_nsaids.csv` y `salida/faers_nsaids.md`.
 
 Opciones útiles: `--out-dir` (carpeta de salida), `--cache-dir` (dónde se
 guardan las respuestas de la API; por defecto `~/.cache/faers-signal`),
-`--offline` (solo caché, sin red) y `--refresh` (ignorar la caché).
+`--offline` (solo caché, sin red), `--refresh` (ignorar la caché),
+`--drug-role {any,suspect}` y `--max-download` (tope de reportes a bajar en
+modo `suspect`, por defecto 20 000).
 
 ## Tests
 
@@ -102,15 +217,27 @@ pytest                      # sin red: usa las fixtures de tests/fixtures/openfd
 pytest --refresh-fixtures   # vuelve a consultar la API real y sobrescribe las fixtures
 ```
 
-Los tests cubren siete tipos de verificación: recuperación de señales
-conocidas de la literatura, verificación cruzada (PRR en aritmética racional
-exacta; simetría recíproca del ROR), validación de entrada, especificidad,
-comparación del shrinkage del IC, valores de referencia calculados a mano para
-χ², y escritura de las salidas. La CI de GitHub Actions instala el paquete
-desde cero y corre `pytest` en cada push y pull request.
+**Las fixtures son una foto de openFDA del 2026-12-04.** FAERS se actualiza
+cada trimestre. Si se regeneran, los números cambian, y algunos tests de
+regresión (por ejemplo, el PRR exacto de los tres anti-TNF clásicos) van a
+fallar a propósito para avisar que los datos se movieron. Un refresh completo
+hace unos 450 pedidos (por las descargas de rol) y tarda unos 20 minutos sin
+API key.
 
-Uno de los tests de recuperación de verdad conocida **falla a propósito**: ver
-[NOTAS.md](NOTAS.md).
+Los tests cubren siete tipos de verificación: recuperación de señales
+conocidas, verificación cruzada (PRR en aritmética racional exacta; simetría
+recíproca del ROR), validación de entrada, especificidad, comparación del
+shrinkage del IC, valores de referencia calculados a mano para χ², y escritura
+de las salidas. A eso se suman tests de los tres ejes de sensibilidad. La CI
+de GitHub Actions instala el paquete desde cero y corre `pytest` en cada push
+y pull request.
+
+**Sobre las tolerancias de "verdad conocida":** los valores de referencia de
+los AINEs (PRR ~2,5; ~6,3; ~4,2) no tienen una fuente bibliográfica
+verificada, y **la tolerancia de ±20 % es una elección de este proyecto, sin
+respaldo bibliográfico**. Para anti-TNF + tuberculosis, en lugar de un rango de
+literatura, los tests afirman lo que mide este pipeline con una definición
+explícita, y que el PRR de infliximab supera más de 3 veces al de etanercept.
 
 ## Las estadísticas, en lenguaje llano
 
@@ -154,10 +281,11 @@ en el escenario pesimista el evento se reporta más de lo esperado.
 ## Limitaciones
 
 Además de lo del recuadro: se cuentan reportes, no pacientes, y openFDA no
-deduplica casos; una droga cuenta si aparece en el reporte en cualquier rol
-(sospechosa o concomitante); solo se reconocen las drogas que openFDA pudo
-normalizar a un nombre genérico; y los resultados cambian con cada
-actualización trimestral de FAERS. Ver [NOTAS.md](NOTAS.md) para el detalle de
+deduplica casos; por defecto una droga cuenta en cualquier rol (ver
+"Sensibilidad"); solo se reconocen las drogas que openFDA pudo normalizar a un
+nombre genérico; la búsqueda por nombre incluye combinaciones (por ejemplo,
+"naproxen" incluye naproxeno + esomeprazol); y los resultados cambian con
+cada actualización trimestral de FAERS. Ver [NOTAS.md](NOTAS.md) para el detalle de
 cada decisión.
 
 ## Referencias

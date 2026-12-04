@@ -461,3 +461,23 @@ estimular su reporte.
   vaga).
 - openFDA escribe el apóstrofo como `^` (`CROHN^S DISEASE`). No lo toqué; lo
   anoto por si alguien busca `CROHN'S DISEASE` y no encuentra nada.
+
+## Tarea 6 — README
+
+- Nueva sección **"Sensibilidad del análisis"**, justo después del recuadro de
+  causalidad y la tesis, con las tablas reales de los tres ejes y un resumen
+  de una línea: la composición de la clase (hasta ×7,8) y el rol (hasta ×3,1)
+  mueven el PRR mucho más que el agrupamiento (hasta ×1,15).
+- El ±20 % quedó escrito como **elección del proyecto sin respaldo
+  bibliográfico**, y los valores de referencia de AINEs como "sin fuente
+  verificada".
+- Fixtures: escrito que son una foto del 2026-12-04, que los números cambian
+  al regenerarlas y que el Test A va a fallar a propósito cuando eso pase.
+- Grupos de términos documentados como **listas propias, no SMQ**.
+- Lista de no clínicos documentada por categoría, con enlace al código.
+- Uso actualizado con subcomandos. Probé los ejemplos del README offline,
+  incluido el de `--drug-role suspect` con piroxicam, y también el mensaje de
+  error cuando el modo suspect no es viable (infliximab).
+- En el eje de rol, el README usa ketoprofeno y piroxicam (las únicas drogas
+  donde se pudo medir el PRR completo) y aclara que en los cuatro pares
+  conocidos solo se midió el numerador.
