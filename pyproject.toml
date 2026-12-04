@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "faers-signal"
+version = "0.1.0"
+description = "Detección de señales de desproporcionalidad (PRR, ROR, chi², IC) sobre FAERS vía openFDA"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+authors = [{ name = "Federico Pascutti" }]
+dependencies = [
+    "requests>=2.31",
+    "scipy>=1.11",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+faers-signal = "faers_signal.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "known_truth: recuperación de señales establecidas en la literatura (contra fixtures de openFDA)",
+]
