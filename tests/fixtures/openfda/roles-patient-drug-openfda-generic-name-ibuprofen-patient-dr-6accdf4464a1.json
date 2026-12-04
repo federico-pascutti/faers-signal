@@ -1,0 +1,13 @@
+{
+  "params": {
+    "search": "(patient.drug.openfda.generic_name:\"ibuprofen\" patient.drug.openfda.generic_name:\"naproxen\" patient.drug.openfda.generic_name:\"diclofenac\" patient.drug.openfda.generic_name:\"ketoprofen\" patient.drug.openfda.generic_name:\"indomethacin\" patient.drug.openfda.generic_name:\"piroxicam\" patient.drug.openfda.generic_name:\"meloxicam\" patient.drug.openfda.generic_name:\"celecoxib\" patient.drug.openfda.generic_name:\"ketorolac\" patient.drug.openfda.generic_name:\"etodolac\" patient.drug.openfda.generic_name:\"nabumetone\" patient.drug.openfda.generic_name:\"sulindac\") AND patient.reaction.reactionmeddrapt.exact:\"GASTROINTESTINAL HAEMORRHAGE\"",
+    "role_breakdown": "celecoxib,diclofenac,etodolac,ibuprofen,indomethacin,ketoprofen,ketorolac,meloxicam,nabumetone,naproxen,piroxicam,sulindac"
+  },
+  "retrieved_utc": "2026-12-04T17:54:49+00:00",
+  "total": 6975,
+  "breakdown": {
+    "suspect": 4950,
+    "non_suspect": 2025,
+    "unmatched": 0
+  }
+}

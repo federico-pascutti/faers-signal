@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "patient.drug.openfda.generic_name:\"piroxicam\""
+  },
+  "retrieved_utc": "2026-12-04T18:03:28+00:00",
+  "total": 6402,
+  "results": []
+}

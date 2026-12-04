@@ -61,7 +61,7 @@ def test_cli_de_punta_a_punta_offline(tmp_path, capsys):
 def test_cli_par_no_calculable_sale_con_error(tmp_path, monkeypatch, capsys):
     from faers_signal import cli
 
-    def tabla_invalida(self, drugs, event):
+    def tabla_invalida(self, drugs, event, **kwargs):
         raise cli.InvalidTableError("La celda c es 0")
 
     monkeypatch.setattr(cli.OpenFDAClient, "table", tabla_invalida)

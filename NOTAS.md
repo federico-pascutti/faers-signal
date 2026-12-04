@@ -182,3 +182,108 @@ cuando d ≫ c", se puede testear con una tolerancia explícita.
    "competition bias" (p. ej. excluir de la fila comparadora las drogas con
    señales conocidas muy fuertes para el mismo evento)?
 9. ¿Tolerancia del ±20 % para los valores aproximados te parece bien?
+
+---
+---
+
+# Segunda tanda (2026-12-04)
+
+## Tarea 1 — Rol de la droga
+
+### ⚠️ El default quedó en `any`, no en `suspect` (desvío de la consigna)
+
+**openFDA no puede filtrar el rol de una droga concreta con una consulta.**
+`patient.drug` está indexado como un arreglo aplanado: `generic_name:"x" AND
+drugcharacterization:1` encuentra reportes donde x aparece y *alguna* droga
+es sospechosa. Medido:
+
+| Droga         | Reportes | `AND drugcharacterization:1` |
+|---------------|---------:|-----------------------------:|
+| levothyroxine | 304 536  | 304 048 (99,8 %)             |
+| omeprazole    | 453 751  | 452 194 (99,7 %)             |
+| infliximab    | 247 395  | 247 321 (99,97 %)            |
+
+Esa consulta no filtra casi nada y no da ningún error. No la usé.
+
+La única forma exacta es **descargar los reportes y mirar el rol droga por
+droga**, que es lo que hace `drug_role="suspect"` (`openfda.py`,
+`classify_report`). Pero cuesta ~29 KB por reporte y, sin API key, openFDA
+solo da 100 reportes por pedido (con `limit=1000` responde
+`API_KEY_MISSING`) con un tope de ~1000 pedidos diarios. El numerador `a`
+es viable (miles de reportes); el denominador `a+b` de una clase no:
+
+| Necesario para suspect | Reportes | Descarga aprox. |
+|---|---:|---:|
+| anti-TNF (clase)       | 1 604 337 | ~46 GB |
+| AINEs (clase)          | 775 835   | ~22 GB |
+| infliximab             | 247 395   | ~7 GB  |
+
+Con `suspect` como default, el CLI fallaría con cualquier droga de uso común
+y con los cuatro pares conocidos. Por eso:
+
+- `--drug-role {suspect,any}` existe y `suspect` es **exacto**, pero con un
+  tope (`--max-download`, default 20 000 reportes). Si hay que bajar más, el
+  CLI corta con `RoleNotFeasibleError` antes de descargar nada, explicando
+  por qué.
+- El **default es `any`**. El rol figura en cada salida (columna `drug_role`
+  del CSV y encabezado de cada par en el Markdown), así que nunca queda
+  implícito.
+- Cambiar el default es una línea en `cli.py`, si conseguís una API key y
+  aceptás el costo de descarga.
+
+**Tests que se movieron al cambiar el default:** ninguno, porque el default no
+cambió. Igual fijé `drug_role="any"` explícito en `test_known_truth.py` para
+que un cambio futuro del default no los mueva sin aviso.
+
+### Primer eje de sensibilidad: medición
+
+**(a) Composición de rol del numerador en los cuatro pares conocidos**
+(exacta: 18 842 reportes descargados y clasificados; 0 sin clasificar):
+
+| Par                          | a (any) | droga sospechosa | solo concomitante/interactuante |
+|------------------------------|--------:|-----------------:|--------------------------------:|
+| anti-TNF + TUBERCULOSIS      | 5149    | 5082 (98,7 %)    | 67 (1,3 %)                      |
+| AINEs + GI HAEMORRHAGE       | 6975    | 4950 (71,0 %)    | 2025 (29,0 %)                   |
+| AINEs + GASTRIC ULCER        | 3709    | 2882 (77,7 %)    | 827 (22,3 %)                    |
+| AINEs + MELAENA              | 3009    | 2422 (80,5 %)    | 587 (19,5 %)                    |
+
+El PRR suspect de estos pares **no se pudo calcular**: falta el denominador
+(ver tabla de costos). No estimé nada para rellenarlo.
+
+**(b) PRR completo any vs suspect, para dos AINEs cuyo denominador sí entra
+bajo el tope** (ketoprofeno 13 429 reportes; piroxicam 6 402):
+
+| Droga + evento                      | any: a / a+b   | PRR any (IC95)    | suspect: a / a+b | PRR suspect (IC95)  | Cociente |
+|-------------------------------------|---------------:|-------------------|-----------------:|---------------------|---------:|
+| ketoprofeno + GI HAEMORRHAGE        | 125 / 13 429   | 2,34 (1,97–2,79)  | 59 / 5 645       | 2,63 (2,04–3,39)    | 1,12 |
+| ketoprofeno + GASTRIC ULCER         | 92 / 13 429    | 7,61 (6,21–9,34)  | 58 / 5 645       | 11,40 (8,82–14,73)  | 1,50 |
+| ketoprofeno + MELAENA               | 114 / 13 429   | 8,15 (6,79–9,79)  | 72 / 5 645       | 12,23 (9,71–15,39)  | 1,50 |
+| piroxicam + GI HAEMORRHAGE          | 72 / 6 402     | 2,83 (2,25–3,56)  | 43 / 1 695       | 6,39 (4,75–8,58)    | 2,26 |
+| piroxicam + GASTRIC ULCER           | 35 / 6 402     | 6,06 (4,35–8,43)  | 22 / 1 695       | 14,38 (9,49–21,78)  | 2,37 |
+| piroxicam + MELAENA                 | 22 / 6 402     | 3,29 (2,16–4,99)  | 18 / 1 695       | 10,16 (6,41–16,08)  | 3,09 |
+
+Lectura: solo el 42 % de los reportes de ketoprofeno y el 26 % de los de
+piroxicam los tienen como sospechosos. Contar concomitantes diluye la señal
+de 1,1 a 3,1 veces, coherente con lo que anticipabas. Esto queda codificado en
+`tests/test_role_axis.py` (PRR suspect > PRR any en los seis casos).
+
+### Decisiones
+
+- **Sospechosa = `drugcharacterization` 1**. openFDA no separa sospechosa
+  primaria de secundaria (FAERS crudo sí: PS/SS); 1 las incluye a las dos.
+  Las interactuantes (3) quedan fuera, junto con las concomitantes (2).
+- **Un reporte cuenta como "droga sospechosa"** si *alguna* entrada de
+  nuestras drogas es sospechosa. En una clase, basta con que un miembro lo
+  sea.
+- **Emparejamiento de nombres** en el cliente: regex sobre los tokens del
+  nombre, imitando la búsqueda por frase de openFDA. Validado: 0 reportes sin
+  clasificar en 18 842.
+- **Paginación** por `search_after` (header `Link`), sin el tope de
+  `skip=25000`. Se verifica que el número de reportes descargados sea igual
+  al total anunciado; si no, error.
+- **Caché del modo suspect**: se guardan solo los conteos (`breakdown`), nunca
+  los reportes. Las fixtures nuevas ocupan bytes.
+- **Fixtures**: todas son de la misma foto (2026-12-04). No volví a bajar las
+  agregadas de la primera tanda porque el default no cambió y son del mismo
+  día. Un `pytest --refresh-fixtures` completo ahora hace ~450 pedidos (por
+  las descargas de rol) y tarda ~20 min sin API key.

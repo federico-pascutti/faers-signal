@@ -1,0 +1,13 @@
+{
+  "params": {
+    "search": "patient.drug.openfda.generic_name:\"piroxicam\" AND patient.reaction.reactionmeddrapt.exact:\"GASTROINTESTINAL HAEMORRHAGE\"",
+    "role_breakdown": "piroxicam"
+  },
+  "retrieved_utc": "2026-12-04T18:03:31+00:00",
+  "total": 72,
+  "breakdown": {
+    "suspect": 43,
+    "non_suspect": 29,
+    "unmatched": 0
+  }
+}

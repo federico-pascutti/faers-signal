@@ -19,7 +19,9 @@ def test_todas_las_fixtures_tienen_metadatos():
     assert files, "No hay fixtures: correr `pytest --refresh-fixtures`"
     for f in files:
         rec = json.loads(f.read_text(encoding="utf-8"))
-        assert {"params", "retrieved_utc", "total", "results"} <= rec.keys(), f.name
+        assert {"params", "retrieved_utc", "total"} <= rec.keys(), f.name
+        # conteos agregados guardan `results`; desgloses de rol, `breakdown`
+        assert ("results" in rec) != ("breakdown" in rec), f.name
 
 
 def test_tabla_desde_fixtures_es_consistente(openfda_client):
