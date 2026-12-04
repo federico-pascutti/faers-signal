@@ -151,6 +151,9 @@ def write_class_csv(s, path: str | Path) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     reasons = dict(s.excluded)
+    for m in s.below_floor:
+        reasons[m.drug] = (f"a = {m.table.a} < piso de {s.min_cases}: entra al cociente "
+                           "con todos los miembros, no al del piso")
     rows = [{"scope": "class", "range_note": "", **s.class_result.as_row()}]
     for m in s.members:
         rows.append({"scope": "member", "range_note": reasons.get(m.drug, ""), **m.as_row()})
@@ -183,12 +186,26 @@ def format_class(s) -> str:
             f"| {name} | {r.table.a:,} | {r.table.a + r.table.b:,} | {_ci(r.prr)} | "
             f"{_f(r.ic.lower)} | {_yes(r.evans)} | {_yes(r.ror_signal)} | {_yes(r.ic_signal)} |"
         )
+    lo, hi = s.prr_min_all, s.prr_max_all
+    lines += [""]
+    if s.has_floor_range:
+        lines.append(
+            f"**Rango entre miembros con al menos {s.min_cases} casos:** PRR mínimo "
+            f"{_f(s.prr_min.prr.value)} ({s.prr_min.drug}), máximo {_f(s.prr_max.prr.value)} "
+            f"({s.prr_max.drug}); cociente máx/mín = **{_f(s.ratio)}**."
+        )
+    else:
+        lines.append(f"**Rango con piso de {s.min_cases} casos:** no calculable, menos de "
+                     "dos miembros llegan al piso.")
     lines += [
         "",
-        f"**Rango entre miembros:** PRR mínimo {_f(s.prr_min.prr.value)} ({s.prr_min.drug}), "
-        f"máximo {_f(s.prr_max.prr.value)} ({s.prr_max.drug}); "
-        f"cociente máx/mín = **{_f(s.ratio)}**.",
+        f"Rango con todos los miembros con a > 0: PRR mínimo {_f(lo.prr.value)} ({lo.drug}), "
+        f"máximo {_f(hi.prr.value)} ({hi.drug}); cociente máx/mín = {_f(s.ratio_all)}.",
     ]
+    if s.below_floor:
+        lines += ["", f"Por debajo del piso de {s.min_cases} casos (se muestran, pero no entran "
+                  "al cociente del piso):"]
+        lines += [f"- {m.drug}: a = {m.table.a}, PRR {_ci(m.prr)}" for m in s.below_floor]
     if s.excluded:
         lines += ["", "Fuera del rango:"]
         lines += [f"- {d}: {why}" for d, why in s.excluded]
@@ -206,7 +223,9 @@ def write_class_markdown(s, path: str | Path) -> Path:
         f"Generado: {date.today().isoformat()}.",
         "",
         "Si el cociente máx/mín es grande, \"la señal de la clase\" depende de qué "
-        "drogas se incluyan: puede estar arrastrada por uno o dos miembros.",
+        "drogas se incluyan: puede estar arrastrada por uno o dos miembros. "
+        f"El cociente principal usa solo miembros con al menos {s.min_cases} casos; "
+        "el piso es una elección del proyecto, no un estándar.",
         "",
         format_class(s),
     ])

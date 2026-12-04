@@ -51,20 +51,30 @@ sospechosa (ver [NOTAS.md](NOTAS.md)).
 ### 2. Composición de la clase: ¿la señal es de la clase o de un miembro?
 
 `faers-signal class-sensitivity` calcula el PRR de la clase completa y el de
-cada droga por separado:
+cada droga por separado. El cociente máx/mín se informa de dos maneras: solo
+con los miembros que tienen **al menos 30 casos** (el número principal) y con
+todos. Un miembro con 6 casos tiene un PRR con un IC95 enorme; si es él quien
+pone el mínimo, el cociente mide ruido y no composición.
 
-| Clase + evento | PRR clase | PRR mínimo | PRR máximo | máx/mín |
-|---|---|---|---|---:|
-| anti-TNF + TUBERCULOSIS          | 8,10 | 3,08 (etanercept)  | 16,04 (infliximab) | 5,2 |
-| AINEs + GASTROINTESTINAL HAEMORRHAGE | 2,38 | 0,94 (nabumetone)  | 3,85 (indomethacin) | 4,1 |
-| AINEs + GASTRIC ULCER            | 6,33 | 1,03 (nabumetone)  | 7,61 (ketoprofen)  | 7,4 |
-| AINEs + MELAENA                  | 4,13 | 1,04 (nabumetone)  | 8,15 (ketoprofen)  | 7,8 |
+| Clase + evento | PRR clase | Rango con ≥ 30 casos | máx/mín (≥ 30) | máx/mín (todos) | Bajo el piso (casos) |
+|---|---|---|---:|---:|---|
+| anti-TNF + TUBERCULOSIS | 8,10 | 3,08 (etanercept) – 16,04 (infliximab) | **5,2** | 5,2 | — |
+| AINEs + GASTROINTESTINAL HAEMORRHAGE | 2,38 | 1,96 (meloxicam) – 3,85 (indomethacin) | **2,0** | 4,1 | nabumetone (24), sulindac (27) |
+| AINEs + GASTRIC ULCER | 6,33 | 4,02 (meloxicam) – 7,61 (ketoprofen) | **1,9** | 7,4 | nabumetone (6), sulindac (6), ketorolac (21) |
+| AINEs + MELAENA | 4,13 | 1,49 (meloxicam) – 8,15 (ketoprofen) | **5,5** | 7,8 | nabumetone (7), sulindac (6), ketorolac (17), piroxicam (22), etodolac (23) |
 
 El PRR de la clase anti-TNF (8,10) no describe a ninguno de sus miembros:
 infliximab duplica ese valor, y etanercept y adalimumab (los de más reportes)
 quedan en menos de la mitad. Los IC95 de infliximab y etanercept no se tocan.
-Advertencia: el cociente usa estimaciones puntuales. En AINEs el mínimo lo
-pone nabumetona, con 6 a 24 casos y un IC95 que incluye 1.
+Ahí el piso no cambia nada: los cinco anti-TNF tienen cientos de casos.
+
+En los AINEs el piso cambia la lectura. Sin él, el mínimo lo pone nabumetona
+(6 a 24 casos, IC95 que incluye 1) y los cocientes llegan a 7,8. Con él, la
+hemorragia GI y la úlcera gástrica resultan bastante homogéneas en la clase
+(cociente ~2), y solo la melena sigue dispersa (ketoprofeno frente a
+meloxicam). **El piso de 30 es una elección de este proyecto, sin respaldo
+bibliográfico**, y el número depende de él: con un piso de 100, el cociente de
+melena baja a 4,6 y el de úlcera gástrica a 1,6. Se cambia con `--min-cases`.
 
 ### 3. Agrupamiento de términos: ¿un Preferred Term o un grupo?
 
@@ -77,8 +87,8 @@ pone nabumetona, con 6 a 24 casos y un IC95 que incluye 1.
 Agrupar casi duplica los casos de tuberculosis, pero el PRR cambia un 2 %. Es
 el eje que menos mueve el PRR: sobre todo gana precisión.
 
-**En resumen:** sobre estos datos, la composición de la clase (hasta ×7,8) y
-el rol de la droga (hasta ×3,1) mueven el PRR mucho más que el agrupamiento
+**En resumen:** sobre estos datos, la composición de la clase (hasta ×5,5
+entre miembros con al menos 30 casos) y el rol de la droga (hasta ×3,1) mueven el PRR mucho más que el agrupamiento
 de términos (hasta ×1,15).
 
 ## Qué hace
@@ -168,6 +178,7 @@ faers-signal pairs --drug nsaids --event MELAENA --event gastric_ulcer
 faers-signal pairs --drug infliximab --top 10
 
 # PRR de la clase completa vs. cada droga por separado
+# (--min-cases: piso de casos para el cociente principal, default 30)
 faers-signal class-sensitivity --drug tnf_inhibitors --event TUBERCULOSIS
 
 # Contar la droga solo como sospechosa (descarga reportes; solo drogas chicas)
