@@ -11,12 +11,20 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 from pathlib import Path
 
 from .event_groups import load_event_groups, resolve_event
 from .groups import DRUG_GROUPS, resolve_drugs
 from .nonclinical import ALL_NON_CLINICAL, is_non_clinical
-from .openfda import DRUG_ROLES, OpenFDAClient, RoleNotFeasibleError
+from .openfda import (
+    DRUG_ROLES,
+    ApiKeyMissingError,
+    OpenFDAClient,
+    RoleNotFeasibleError,
+    estimate,
+    format_duration,
+)
 from .report import (
     format_class,
     format_pair,
@@ -43,11 +51,13 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--drug-role", choices=DRUG_ROLES, default="any",
         help="any: la droga cuenta en cualquier rol (default). suspect: solo "
-        "como sospechosa; exige descargar los reportes (ver NOTAS.md)",
+        "como sospechosa; recorre todos los reportes de la droga y exige una "
+        "API key en la variable de entorno OPENFDA_API_KEY (ver README)",
     )
     p.add_argument(
-        "--max-download", type=int, default=20_000, metavar="N",
-        help="Tope de reportes a descargar con --drug-role suspect (default 20000)",
+        "--max-download", type=int, default=2_000_000, metavar="N",
+        help="Tope de reportes a recorrer con --drug-role suspect (default 2000000, "
+        "~1 h 25 min con key). Una corrida cortada se retoma al repetir el comando.",
     )
     p.add_argument("--out-dir", type=Path, default=Path("salida"), help="Carpeta de salida (default: salida/)")
     p.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE, help=f"Caché de respuestas (default: {DEFAULT_CACHE})")
@@ -87,9 +97,35 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _progress_printer():
+    """Progreso de las recorridas del modo suspect, por stderr."""
+    tty = sys.stderr.isatty()
+    last = [0.0]
+
+    def show(p: dict) -> None:
+        seen, expected = p["seen"], p["expected"]
+        now = time.monotonic()
+        if seen == p["resumed_from"]:
+            msg = f"[rol] {p['label']}: recorriendo {estimate(expected - seen)}"
+            if seen:
+                msg += f" (se retoma desde {seen:,} ya contados)"
+        elif seen >= expected or now - last[0] >= (2 if tty else 30):
+            msg = f"[rol] {p['label']}: {seen:,}/{expected:,} ({100 * seen / expected:.1f} %)"
+            if p["rate"]:
+                msg += f" · {p['rate']:,.0f} reportes/s · faltan ~{format_duration(p['eta'])}"
+        else:
+            return
+        last[0] = now
+        print(msg, file=sys.stderr, flush=True)
+
+    return show
+
+
 def _client(args) -> OpenFDAClient:
     mode = "refresh" if args.refresh else "offline" if args.offline else "cache"
-    return OpenFDAClient(args.cache_dir, mode=mode, max_reports=args.max_download)
+    # La API key se lee SOLO de la variable de entorno OPENFDA_API_KEY.
+    return OpenFDAClient(args.cache_dir, mode=mode, max_reports=args.max_download,
+                         progress=_progress_printer())
 
 
 def _stem(prefix: str, *parts: str) -> str:
@@ -129,6 +165,8 @@ def run_pairs(args) -> int:
         event_label, terms = resolve_event(event)
         try:
             table = client.table(drugs, terms, drug_role=args.drug_role)
+        except ApiKeyMissingError:
+            raise
         except (InvalidTableError, RoleNotFeasibleError) as exc:
             skipped.append((label, event_label, str(exc)))
             continue
@@ -172,6 +210,8 @@ def run_class_sensitivity(args) -> int:
             client, drugs, terms,
             class_label=args.drug.strip(), event_label=event_label, drug_role=args.drug_role,
         )
+    except ApiKeyMissingError:
+        raise
     except (InvalidTableError, RoleNotFeasibleError, ValueError) as exc:
         print(f"No se pudo calcular la sensibilidad de clase: {exc}", file=sys.stderr)
         return 1
@@ -188,9 +228,17 @@ def main(argv: list[str] | None = None) -> int:
     if argv and argv[0] not in COMMANDS and argv[0] not in ("-h", "--help"):
         argv.insert(0, "pairs")  # compatibilidad: sin subcomando = pairs
     args = build_parser().parse_args(argv)
-    if args.command == "class-sensitivity":
-        return run_class_sensitivity(args)
-    return run_pairs(args)
+    try:
+        if args.command == "class-sensitivity":
+            return run_class_sensitivity(args)
+        return run_pairs(args)
+    except ApiKeyMissingError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("\nInterrumpido. Los conteos hechos quedaron en un punto de control: "
+              "repetí el mismo comando para retomar.", file=sys.stderr)
+        return 130
 
 
 if __name__ == "__main__":

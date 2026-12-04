@@ -30,3 +30,12 @@ def test_tabla_desde_fixtures_es_consistente(openfda_client):
     # N es el total de reportes de la base
     assert t.n == openfda_client.total(None)
     assert t.a + t.b == openfda_client.total(drug_query(DRUG_GROUPS["nsaids"]))
+
+
+def test_ninguna_fixture_guarda_una_api_key_ni_reportes():
+    """Lo versionado son solo conteos: ni la key, ni reportes, ni puntos de control."""
+    assert not list(FIXTURES.glob("partial-*")), "punto de control a medio hacer en las fixtures"
+    for f in FIXTURES.glob("*.json"):
+        text = f.read_text(encoding="utf-8")
+        assert "api_key" not in text, f.name
+        assert "drugcharacterization\"" not in text, f.name  # un reporte crudo tendría este campo
