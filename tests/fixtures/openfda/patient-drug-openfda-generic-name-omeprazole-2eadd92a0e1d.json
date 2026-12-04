@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "patient.drug.openfda.generic_name:\"omeprazole\""
+  },
+  "retrieved_utc": "2026-12-04T21:12:16+00:00",
+  "total": 453751,
+  "results": []
+}

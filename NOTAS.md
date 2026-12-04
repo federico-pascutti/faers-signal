@@ -690,3 +690,38 @@ titular y el ejemplo no eran del mismo par, y el titular era ruido.
   pasa de más de 7 sin piso a menos de 2 con piso.
 - Esto responde la pregunta abierta 2 de la segunda tanda: piso de casos sí;
   un cociente que use los IC, por ahora no.
+
+## Tarea 6 — Sección propia sobre el filtro de `drugcharacterization`
+
+- **Dónde está.** Es una sección de nivel 2 en el README, "El filtro de rol de
+  openFDA falla en silencio", ubicada justo después de "Sensibilidad del
+  análisis". La consigna anterior pedía que sensibilidad fuera lo primero
+  después del recuadro, y lo dejé así. El eje 1 apunta a la sección nueva.
+- **Evidencia nueva, más fuerte que el caso de levotiroxina:** comparé la
+  consulta ingenua con el conteo exacto donde ya lo tenía.
+  - Ketoprofeno: la consulta da 99,2 % sospechoso; exacto, 42,0 %.
+  - Piroxicam: la consulta da 99,5 %; exacto, 26,5 %.
+  - Piroxicam + melena: el PRR con la consulta "sospechosa" es 3,30, contra
+    3,29 en cualquier rol. El exacto es 10,16. Es decir, la consulta da el
+    mismo número que no filtrar. Con eso se explica en una línea por qué
+    importa.
+- **Tests nuevos (`tests/test_drugcharacterization.py`, 13 tests).** Fijan
+  el comportamiento con fixtures de conteos, consultas de `limit=1` que
+  agregué a las fixtures:
+  - la consulta ingenua devuelve más del 99 % para 5 drogas;
+  - el conteo exacto de ketoprofeno y piroxicam está por debajo del 43 % y
+    del 27 %;
+  - el PRR de la consulta ingenua coincide con el de cualquier rol (±1 %) y
+    el exacto es más de 3 veces mayor;
+  - en la celda `a` de 5 pares, la consulta ingenua nunca cuenta menos que
+    el conteo exacto.
+  Si openFDA cambiara la indexación a `nested`, estos tests fallarían a
+  propósito.
+- **Lo que afirmo y lo que no.**
+  - Que el índice pierde qué rol corresponde a qué droga está demostrado por
+    los números.
+  - Que se debe a Elasticsearch con objetos no `nested` está escrito como
+    "coincide con", no como hecho verificado: no vi la configuración del
+    índice de openFDA.
+  - El conteo exacto de la levotiroxina no lo medí (304 mil reportes); el
+    README lo dice.
