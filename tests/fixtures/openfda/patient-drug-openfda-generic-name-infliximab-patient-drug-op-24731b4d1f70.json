@@ -1,0 +1,9 @@
+{
+  "params": {
+    "limit": "1",
+    "search": "(patient.drug.openfda.generic_name:\"infliximab\" patient.drug.openfda.generic_name:\"adalimumab\" patient.drug.openfda.generic_name:\"etanercept\" patient.drug.openfda.generic_name:\"certolizumab pegol\" patient.drug.openfda.generic_name:\"golimumab\") AND patient.reaction.reactionmeddrapt.exact:\"TUBERCULOSIS\" AND patient.drug.drugcharacterization:1"
+  },
+  "retrieved_utc": "2026-12-04T21:12:21+00:00",
+  "total": 5149,
+  "results": []
+}

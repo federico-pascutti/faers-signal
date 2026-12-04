@@ -37,16 +37,9 @@ reportes donde nadie la señaló como responsable.
 Solo el 42 % de los reportes de ketoprofeno y el 26 % de los de piroxicam los
 tienen como sospechosos. Contar concomitantes diluye la señal hasta 3 veces.
 
-**Limitación importante de openFDA:** la API no puede filtrar el rol de *una*
-droga concreta. `generic_name:"x" AND drugcharacterization:1` devuelve los
-reportes donde *alguna* droga es sospechosa: para la levotiroxina eso es el
-99,8 % de sus reportes. Esa consulta no filtra y no da ningún error. Por eso
-`--drug-role suspect` descarga los reportes y mira el rol droga por droga. Es
-exacto pero caro (~29 KB por reporte). Para las clases completas no es viable
-(el denominador anti-TNF pesa ~46 GB), así que el **default es
-`--drug-role any`**. En los cuatro pares conocidos solo se pudo medir la
-composición del numerador: de 71 % a 99 % de los casos tienen la droga como
-sospechosa (ver [NOTAS.md](NOTAS.md)).
+**Ojo:** openFDA no permite pedir "solo sospechosa" con una consulta: la
+consulta obvia falla en silencio. Ver la sección
+[El filtro de rol de openFDA falla en silencio](#el-filtro-de-rol-de-openfda-falla-en-silencio).
 
 ### 2. Composición de la clase: ¿la señal es de la clase o de un miembro?
 
@@ -90,6 +83,67 @@ el eje que menos mueve el PRR: sobre todo gana precisión.
 **En resumen:** sobre estos datos, la composición de la clase (hasta ×5,5
 entre miembros con al menos 30 casos) y el rol de la droga (hasta ×3,1) mueven el PRR mucho más que el agrupamiento
 de términos (hasta ×1,15).
+
+## El filtro de rol de openFDA falla en silencio
+
+Es el hallazgo más importante de este repo. Para contar una droga solo cuando
+fue reportada como **sospechosa**, la consulta natural en openFDA es:
+
+```
+patient.drug.openfda.generic_name:"piroxicam" AND patient.drug.drugcharacterization:1
+```
+
+`drugcharacterization` es el rol de cada droga del reporte: 1 sospechosa,
+2 concomitante, 3 interactuante. La consulta se lee como "reportes donde el
+piroxicam es sospechoso", pero **no es lo que hace**. Devuelve los reportes
+donde aparece piroxicam **y alguna droga, cualquiera, es sospechosa**. Como
+casi todo reporte tiene alguna droga sospechosa, el "filtro" no filtra:
+
+| Droga | Reportes | Con la consulta "sospechosa" | Sospechosa de verdad (conteo exacto) |
+|---|--:|--:|--:|
+| levothyroxine | 304 536 | 304 048 (99,8 %) | — |
+| omeprazole | 453 751 | 452 194 (99,7 %) | — |
+| infliximab | 247 395 | 247 321 (99,97 %) | — |
+| ketoprofen | 13 429 | 13 328 (99,2 %) | 5 645 (42,0 %) |
+| piroxicam | 6 402 | 6 369 (99,5 %) | 1 695 (26,5 %) |
+
+La levotiroxina es el ejemplo fácil de recordar: es una medicación crónica,
+y la consulta dice que fue sospechosa en el 99,8 % de sus reportes. Su conteo
+exacto no está medido acá; ketoprofeno y piroxicam, que sí lo están, muestran
+la magnitud del error.
+
+**Por qué es silencioso.** La consulta es válida, openFDA responde
+`200 OK` y el número es plausible: no hay error ni advertencia. El problema
+está en cómo se indexa `patient.drug`. Es un arreglo con un objeto por droga,
+pero el índice no conserva qué rol corresponde a qué droga dentro de cada
+reporte: guarda la lista de todos los nombres y la lista de todos los roles
+por separado. Por eso `generic_name:"x" AND drugcharacterization:1` se
+cumple si "x" está en la primera lista y "1" en la segunda, aunque
+correspondan a drogas distintas. (openFDA está construida sobre
+Elasticsearch, y esto coincide con cómo Elasticsearch indexa por defecto los
+arreglos de objetos que no se declaran `nested`.)
+
+**Cuánto importa.** Para piroxicam + melena:
+
+| Cómo se cuenta | PRR (IC95) |
+|---|---|
+| cualquier rol | 3,29 (2,16–4,99) |
+| consulta "sospechosa" de openFDA | 3,30 (2,18–5,01) |
+| sospechosa, conteo exacto | **10,16** (6,41–16,08) |
+
+Quien use esa consulta cree haber restringido a sospechosas y obtiene el
+mismo número que sin restringir. Pasa por alto una diferencia de tres veces,
+y nada se lo avisa.
+
+**Cómo lo resuelve este repo.** `--drug-role suspect` no usa esa consulta.
+Recorre los reportes y, para cada uno, busca la entrada de *nuestra* droga y
+mira *su* rol (`classify_report` en
+[`openfda.py`](src/faers_signal/openfda.py)). Es exacto, pero hay que
+recorrer todos los reportes de la droga (~29 KB cada uno): para la clase
+anti-TNF son 1,6 millones, alrededor de una hora con API key. Los tests de
+[`tests/test_drugcharacterization.py`](tests/test_drugcharacterization.py)
+fijan este comportamiento. Si openFDA cambiara la indexación, fallarían, y
+habría que ir a mirar.
 
 ## Qué hace
 
