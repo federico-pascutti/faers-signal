@@ -370,14 +370,16 @@ Detalle por droga (anti-TNF + TUBERCULOSIS, PT único):
 | etanercept | 1 062 | 597 169 | 3,08 (2,90–3,28) |
 
 Lectura: el PRR de la clase anti-TNF es un promedio ponderado por volumen
-de reportes. Adalimumab y etanercept aportan el 82 % de los reportes de la
-clase y tienen los PRR más bajos, así que la "señal de clase" (8,10) no
+de reportes. Adalimumab y etanercept suman 1,32 M de menciones frente a
+1,60 M de reportes de la clase (un reporte puede mencionar más de un
+anti-TNF), y tienen los PRR más bajos, así que la "señal de clase" (8,10) no
 describe a ningún miembro: infliximab duplica ese valor y etanercept queda
 en menos de la mitad. Hay una explicación biológica plausible (anticuerpos
 monoclonales vs. proteína de fusión receptora), pero **no está en el
 alcance de este repo** (es la capa mecanística que vamos a definir juntos).
-También es posible un sesgo de notoriedad: la advertencia de TB de
-infliximab es la más antigua.
+También es posible un sesgo de notoriedad: la asociación con TB se
+describió primero con infliximab (Keane et al., NEJM 2001), lo que pudo
+estimular su reporte.
 
 ### Decisiones y advertencias
 
