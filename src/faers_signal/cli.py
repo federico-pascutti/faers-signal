@@ -34,7 +34,7 @@ from .report import (
     write_markdown,
     write_ranking_csv,
 )
-from .sensitivity import class_sensitivity
+from .sensitivity import DEFAULT_MIN_CASES, class_sensitivity
 from .signals import analyze
 from .table import InvalidTableError
 
@@ -94,6 +94,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _common(cls)
     cls.add_argument("--event", required=True, help=EVENT_HELP + ", ".join(load_event_groups()))
+    cls.add_argument(
+        "--min-cases", type=int, default=DEFAULT_MIN_CASES, metavar="N",
+        help=f"Piso de casos (a) para el cociente máx/mín principal (default {DEFAULT_MIN_CASES}). "
+        "El cociente con todos los miembros se informa siempre.",
+    )
     return p
 
 
@@ -209,6 +214,7 @@ def run_class_sensitivity(args) -> int:
         s = class_sensitivity(
             client, drugs, terms,
             class_label=args.drug.strip(), event_label=event_label, drug_role=args.drug_role,
+            min_cases=args.min_cases,
         )
     except ApiKeyMissingError:
         raise

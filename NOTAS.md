@@ -641,3 +641,52 @@ la key en el link.
 - Durante el trabajo, la key que me pasaste estuvo en un archivo con permisos
   600 en el scratchpad de la sesión, fuera del repo. Se le pasaba al proceso
   como variable de entorno.
+
+## Tarea 5 — El titular del eje de clase, con piso de casos
+
+Tenías razón: el titular decía ×7,8, pero ese número salía de AINEs + melena,
+con nabumetona (7 casos) poniendo el mínimo. El ejemplo de anti-TNF da 5,2. El
+titular y el ejemplo no eran del mismo par, y el titular era ruido.
+
+- **`ClassSensitivity` informa dos cocientes.**
+  - `ratio` (el principal): solo miembros con `a >= min_cases`.
+  - `ratio_all`: todos los miembros con `a > 0`.
+  Si menos de dos miembros llegan al piso, `ratio` es `None` y lo dice;
+  no lanza error.
+- **Piso por defecto: 30**, como pediste probar, y se cambia con
+  `--min-cases`. Los miembros bajo el piso aparecen en la consola, en el
+  Markdown (con su a y su IC95) y en el CSV, con el motivo en `range_note`.
+- **Nombres:** `prr_min` y `prr_max` ahora son los del piso; los de todos los
+  miembros pasaron a `prr_min_all` y `prr_max_all`. Es un cambio de API que
+  no vale la pena encubrir con alias: el repo no tiene usuarios externos.
+
+### Medición (rol any, foto 2026-12-04): cociente máx/mín según el piso
+
+| Clase + evento | sin piso | ≥ 10 | **≥ 30** | ≥ 50 | ≥ 100 |
+|---|--:|--:|--:|--:|--:|
+| anti-TNF + TUBERCULOSIS | 5,20 | 5,20 | **5,20** | 5,20 | 5,20 |
+| anti-TNF + tuberculosis_all | 6,72 | 6,72 | **6,72** | 6,72 | 6,72 |
+| AINEs + GASTROINTESTINAL HAEMORRHAGE | 4,10 | 4,10 | **1,96** | 1,96 | 1,96 |
+| AINEs + GASTRIC ULCER | 7,37 | 1,90 | **1,90** | 1,90 | 1,64 |
+| AINEs + MELAENA | 7,83 | 5,45 | **5,45** | 5,45 | 4,64 |
+
+- **Anti-TNF:** el resultado es robusto. Todos los miembros tienen cientos de
+  casos y el piso no toca nada.
+- **AINEs:** el piso sí importa. Entre 10 y 50 el resultado es estable; a 100
+  vuelve a moverse, porque se caen miembros reales como etodolac, piroxicam o
+  indometacina, no solo el ruido. Que 30 esté en medio de una meseta lo hace
+  defendible, pero el número sigue dependiendo de una elección. Lo dice el
+  README.
+- **El titular del README pasa a "hasta ×5,5" (AINEs + melena, meloxicam 1,49
+  frente a ketoprofeno 8,15).** Elegí el máximo de la tabla del README, que
+  usa PT únicos. `anti-TNF + tuberculosis_all` da 6,72, más alto, pero mezcla
+  el eje de agrupamiento con el de clase. Si preferís el máximo sobre todo lo
+  medido, el titular sería ×6,7.
+- **Lectura nueva:** sin el ruido, los AINEs son bastante homogéneos para
+  hemorragia GI y úlcera gástrica (cociente ~2). La dispersión real de la
+  clase está en melena y en los anti-TNF.
+- **Test nuevo:** `test_hallazgo_en_aines_el_cociente_alto_lo_pone_el_ruido`
+  verifica sobre las fixtures que, en AINEs + úlcera gástrica, el cociente
+  pasa de más de 7 sin piso a menos de 2 con piso.
+- Esto responde la pregunta abierta 2 de la segunda tanda: piso de casos sí;
+  un cociente que use los IC, por ahora no.
