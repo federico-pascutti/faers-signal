@@ -109,3 +109,30 @@ def test_cli_sin_subcomando_sigue_siendo_pairs(tmp_path):
         "--drug", "nsaids", "--event", "melaena",
         "--offline", "--cache-dir", str(FIXTURES), "--out-dir", str(tmp_path),
     ]) == 0
+
+
+def test_cli_suspect_sin_api_key_explica_como_obtenerla(tmp_path, capsys, monkeypatch):
+    """Con los conteos de infliximab en caché pero sin el desglose por rol,
+    el modo suspect tiene que cortar ANTES de usar la red y decir qué hacer."""
+    import shutil
+
+    import requests
+
+    from conftest import FIXTURES
+
+    from faers_signal.cli import main
+
+    def no_network(*a, **k):
+        raise AssertionError("no debería usar la red")
+
+    monkeypatch.setattr(requests.Session, "get", no_network)
+    cache = tmp_path / "cache"
+    shutil.copytree(FIXTURES, cache)
+    code = main([
+        "pairs", "--drug", "infliximab", "--event", "TUBERCULOSIS", "--drug-role", "suspect",
+        "--cache-dir", str(cache), "--out-dir", str(tmp_path / "out"),
+    ])
+    assert code == 2
+    err = capsys.readouterr().err
+    assert "OPENFDA_API_KEY" in err and "open.fda.gov/apis/authentication" in err
+    assert not (tmp_path / "out").exists()

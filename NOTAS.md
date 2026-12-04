@@ -539,3 +539,74 @@ No borré nada de arriba. Para leerlo con contexto:
    fila comparadora las drogas con señal fuerte para el mismo evento).
 9. **Subcomandos del CLI.** Mantuve la compatibilidad (sin subcomando =
    `pairs`). ¿La sacamos para simplificar?
+
+---
+
+# Tercera tanda (2026-12-04): eje de rol exacto con API key
+
+Respuesta a la pregunta abierta 1: opción (b), API key. Corrección de mi
+premisa anterior, que acepto: la key **no** arregla el filtro de
+`drugcharacterization` (es una limitación del lenguaje de consulta) ni evita
+recorrer los reportes. Lo que cambia es el límite: sin key, 1.000 pedidos por
+día por IP y páginas de hasta 100 reportes; con key, 120.000 pedidos por día y
+páginas de 1.000. El límite de 240 pedidos por minuto es el mismo.
+
+## Tareas 1 y 3 — Recorrida en streaming, límite de pedidos y progreso
+
+Van en un mismo commit porque son el mismo bucle: el límite de pedidos y el
+progreso viven dentro de la recorrida página por página.
+
+### Medición previa (con key, 2026-12-04)
+
+- Página de 1.000 reportes de infliximab: **2,3 s**, 28,0 MB decodificados
+  (llegan comprimidos con gzip). Página de 100: 2,8 s. El costo está en el
+  servidor, no en el tamaño de la página.
+- Con eso, 1,6 M de reportes son unas 1.600 páginas y **alrededor de una hora**.
+  La aritmética del pedido se cumple.
+
+### Hallazgo: el link "next" de openFDA no trae la api_key
+
+La paginación por `search_after` sigue el header `Link`. La URL que devuelve
+openFDA **no incluye** la `api_key`. El código anterior la seguía tal cual:
+con key, las páginas a partir de la segunda habrían salido sin key y
+`limit=1000` habría dado 403. Ahora `_with_key()` vuelve a poner la key en
+cada pedido. Hay un test con un servidor falso que, igual que el real, omite
+la key en el link.
+
+### Qué cambió en el cliente
+
+- **Streaming explícito.** `_pages()` es un generador: pide una página,
+  devuelve sus reportes, y la página se descarta apenas se contaron. Como
+  máximo hay **una página en memoria** (unos 28 MB de JSON). No usé un parser
+  JSON incremental (ijson): agregaría una dependencia para bajar ese pico, y
+  hoy no hace falta.
+  - *Precisión sobre mi texto anterior:* la versión previa tampoco guardaba
+    reportes en disco; los "46 GB" eran **tráfico**, no almacenamiento. Ese
+    tráfico sigue existiendo (~29 KB por reporte). Lo que la key resuelve es
+    que entre en una corrida razonable.
+- **Punto de control.** Después de cada página se escribe
+  `partial-<consulta>.json` con: conteos agregados, cuántos reportes se
+  recorrieron, el total esperado, y el cursor de la página siguiente
+  **sin la key**. Si la corrida se corta (red, Ctrl-C), repetir el comando la
+  retoma. El archivo se borra al terminar. Solo se retoma si el total vivo de
+  la API sigue siendo el mismo; si la base se actualizó en el medio, se
+  empieza de cero. Esto no lo pediste: lo agregué porque una corrida de una
+  hora que se pierde entera por un corte de red cuesta otra hora.
+- **Total vivo.** El total contra el que se verifica que la recorrida esté
+  completa se pide a la API en el momento, no a la caché. Un test lo
+  encontró: con el total cacheado, un punto de control viejo se habría
+  retomado sobre una base distinta.
+- **Límite de 240 pedidos por minuto.** `RateLimiter` usa una ventana
+  deslizante de 60 s. Con páginas de 2,3 s nunca se llega a ese límite, pero
+  los conteos de `limit=1` sí podrían acercarse.
+- **Reintentos.** Ante 429, 5xx y errores de red hay backoff exponencial
+  (2, 4, 8… s, con tope de 120 s y 6 reintentos), y se respeta `Retry-After`
+  si viene. Saqué la pausa fija de 0,3 s entre pedidos: el limitador la
+  reemplaza.
+- **Progreso.** Va por stderr: antes de empezar, una estimación (reportes,
+  pedidos, GB, tiempo); durante la corrida, cuántos se recorrieron, el ritmo
+  y el tiempo restante. Se actualiza cada 2 s en terminal y cada 30 s si la
+  salida se redirige a un archivo.
+- **`--max-download`.** El default pasó de 20.000 a 2.000.000 (~1 h 25 min),
+  para que entren las dos clases. El tope ya no protege el disco, protege el
+  tiempo: se verifica antes de pedir nada, con la estimación en el mensaje.

@@ -6,3 +6,18 @@ __pycache__/
 build/
 dist/
 salida/
+
+# Secretos: la API key de openFDA va SOLO en la variable de entorno
+# OPENFDA_API_KEY. Por si alguien la guarda en un archivo, estos nunca se versionan.
+.env
+.env.*
+*.env
+.envrc
+*.key
+*.secret
+secrets/
+.openfda*
+openfda_key*
+# Puntos de control de recorridas a medio hacer (conteos parciales)
+partial-*.json
+*.tmp

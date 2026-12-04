@@ -6,11 +6,16 @@ guardadas en tests/fixtures/openfda/. Para regenerarlas contra la API real:
     pytest --refresh-fixtures
 """
 
+import os
 from pathlib import Path
 
 import pytest
 
-from faers_signal.openfda import OpenFDAClient
+from faers_signal.openfda import KEY_ENV, OpenFDAClient
+
+# La key real (si la hay) solo se usa para --refresh-fixtures. Se lee una vez
+# acá y se borra del entorno de cada test, para que ningún test la vea.
+_REAL_KEY = os.environ.get(KEY_ENV)
 
 FIXTURES = Path(__file__).parent / "fixtures" / "openfda"
 
@@ -24,7 +29,13 @@ def pytest_addoption(parser):
     )
 
 
+@pytest.fixture(autouse=True)
+def _sin_api_key_en_el_entorno(monkeypatch):
+    monkeypatch.delenv(KEY_ENV, raising=False)
+
+
 @pytest.fixture(scope="session")
 def openfda_client(request):
-    mode = "refresh" if request.config.getoption("--refresh-fixtures") else "offline"
-    return OpenFDAClient(FIXTURES, mode=mode)
+    if request.config.getoption("--refresh-fixtures"):
+        return OpenFDAClient(FIXTURES, mode="refresh", api_key=_REAL_KEY or "")
+    return OpenFDAClient(FIXTURES, mode="offline", api_key="")
