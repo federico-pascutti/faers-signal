@@ -1,0 +1,114 @@
+"""Salidas: CSV (una fila por par) y reporte Markdown legible."""
+
+from __future__ import annotations
+
+import csv
+import math
+from datetime import date
+from pathlib import Path
+from typing import Sequence
+
+from .signals import SignalResult
+
+DISCLAIMER = (
+    "> **La desproporcionalidad NO es causalidad.** Un PRR alto significa que el "
+    "evento se reportó más veces de lo esperado, no que la droga lo cause. FAERS "
+    "tiene sesgo de reporte, sesgo de notoriedad, duplicados, y no tiene "
+    "denominador de exposición."
+)
+
+
+def write_csv(results: Sequence[SignalResult], path: str | Path) -> Path:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not results:
+        raise ValueError("No hay resultados para escribir")
+    rows = [r.as_row() for r in results]
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    return path
+
+
+def _f(x: float, nd: int = 2) -> str:
+    return "—" if math.isnan(x) else f"{x:.{nd}f}"
+
+
+def _ci(est) -> str:
+    return f"{_f(est.value)} ({_f(est.lower)}–{_f(est.upper)})"
+
+
+def _p(p: float) -> str:
+    # chi2.sf subdesborda a 0.0 con chi2 enormes (habitual con millones de reportes)
+    return "< 1e-300" if p == 0 else f"= {p:.2g}"
+
+
+def _yes(flag: bool) -> str:
+    return "**sí**" if flag else "no"
+
+
+def format_pair(r: SignalResult) -> str:
+    t = r.table
+    return "\n".join(
+        [
+            f"## {r.drug} — {r.event}",
+            "",
+            "|               | evento | otro evento |",
+            "|---------------|-------:|------------:|",
+            f"| **droga**     | a = {t.a:,} | b = {t.b:,} |",
+            f"| **otra droga**| c = {t.c:,} | d = {t.d:,} |",
+            "",
+            f"N = {t.n:,} · esperado(a) = {t.expected_a:,.1f}",
+            "",
+            "| Estadística | Valor (IC 95 %) |",
+            "|---|---|",
+            f"| PRR | {_ci(r.prr)} |",
+            f"| ROR | {_ci(r.ror)} |",
+            f"| χ² (Yates) | {_f(r.chi2.value)} (p {_p(r.chi2.p_value)}) |",
+            f"| IC | {_ci(r.ic)} |",
+            "",
+            "| Criterio | ¿Señal? |",
+            "|---|---|",
+            f"| Evans (PRR ≥ 2, χ² ≥ 4, a ≥ 3) | {_yes(r.evans)} |",
+            f"| ROR (a ≥ 3, IC95 inferior > 1) | {_yes(r.ror_signal)} |",
+            f"| IC (IC025 > 0) | {_yes(r.ic_signal)} |",
+        ]
+    )
+
+
+def write_markdown(
+    results: Sequence[SignalResult],
+    path: str | Path,
+    skipped: Sequence[tuple[str, str, str]] = (),
+    source_note: str = "",
+) -> Path:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not results and not skipped:
+        raise ValueError("No hay resultados para escribir")
+    parts = [
+        "# Reporte de desproporcionalidad — FAERS (openFDA)",
+        "",
+        DISCLAIMER,
+        "",
+        f"Generado: {date.today().isoformat()}." + (f" {source_note}" if source_note else ""),
+        "",
+        "## Resumen",
+        "",
+        "| Droga | Evento | a | PRR | ROR | IC025 | Evans | ROR | IC |",
+        "|---|---|--:|--:|--:|--:|:-:|:-:|:-:|",
+    ]
+    for r in results:
+        parts.append(
+            f"| {r.drug} | {r.event} | {r.table.a:,} | {_f(r.prr.value)} | "
+            f"{_f(r.ror.value)} | {_f(r.ic.lower)} | {_yes(r.evans)} | "
+            f"{_yes(r.ror_signal)} | {_yes(r.ic_signal)} |"
+        )
+    for r in results:
+        parts += ["", format_pair(r)]
+    if skipped:
+        parts += ["", "## Pares no calculables", ""]
+        parts += [f"- {d} — {e}: {why}" for d, e, why in skipped]
+    path.write_text("\n".join(parts) + "\n", encoding="utf-8")
+    return path
