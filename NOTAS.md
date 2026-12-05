@@ -766,3 +766,97 @@ titular y el ejemplo no eran del mismo par, y el titular era ruido.
     default pasó de 6 a 8 reintentos, unos 6 minutos de backoff en total.
   - **El punto de control funcionó como estaba pensado:** cada corte se
     retomó desde los 544.000 reportes ya contados, sin repetir trabajo.
+
+## Tarea 4 — Eje de rol exacto en los cuatro pares conocidos
+
+### Corrida
+
+- Se recorrieron los dos denominadores con key, guardando el caché en las
+  fixtures:
+  - anti-TNF: 1.604.337 reportes;
+  - AINEs: 775.835 reportes, con dos cortes por 504 retomados desde el punto
+    de control (ver el addendum de las Tareas 1 y 3).
+- Los numeradores ya estaban de la tanda anterior. Antes de empezar verifiqué
+  que los totales vivos (N, ambas clases, las cuatro celdas `a`) fueran
+  idénticos a los de las fixtures: misma foto del 2026-12-04.
+- En ningún reporte de los dos denominadores la droga quedó sin clasificar
+  (`unmatched = 0`).
+- **Lo que pasa a las fixtures:** 2 archivos `roles-*.json` de unos 400 bytes
+  cada uno, con solo los conteos.
+
+### Resultado (foto 2026-12-04)
+
+| Clase + evento | PRR any (IC95) | PRR suspect (IC95) | Cociente | a: % sospechosa | a+b: % sospechosa |
+|---|---|---|--:|--:|--:|
+| anti-TNF + TUBERCULOSIS | 8,10 (7,82–8,39) | 8,18 (7,89–8,47) | 1,01 | 98,7 | 97,2 |
+| AINEs + GASTROINTESTINAL HAEMORRHAGE | 2,38 (2,32–2,44) | 3,78 (3,67–3,89) | 1,59 | 71,0 | 44,4 |
+| AINEs + GASTRIC ULCER | 6,33 (6,11–6,56) | 10,73 (10,32–11,16) | 1,70 | 77,7 | 44,4 |
+| AINEs + MELAENA | 4,13 (3,98–4,30) | 7,43 (7,12–7,75) | 1,80 | 80,5 | 44,4 |
+
+- **Lectura.** Lo que mueve el PRR es el **denominador**, no el numerador.
+  En AINEs, al pasar a solo sospechosa, el numerador pierde entre 20 % y
+  29 % de los casos, pero el denominador pierde el 56 %. Más de la mitad de
+  los reportes de AINEs los mencionan como concomitantes.
+- **En los AINEs, los IC95 de any y suspect no se superponen.** Para
+  anti-TNF sí se superponen: el rol es irrelevante en ese par.
+- **Consecuencia para los tests de verdad conocida.** Los valores de
+  referencia de los AINEs (~2,5; ~6,3; ~4,2) coinciden con el conteo en
+  **cualquier rol**. Con `suspect`, los tres quedarían fuera del ±20 %. Esos
+  tests siguen con `drug_role="any"` fijo y no los toqué. Lo dejo escrito
+  porque sugiere que esos valores de referencia (de fuente no verificada)
+  probablemente se calcularon sin filtrar por rol.
+
+### Tests nuevos (`test_role_axis.py`)
+
+- **Regresión del PRR suspect exacto de los cuatro pares:** 8,177; 3,781;
+  10,733; 7,427. La tolerancia es de 0,0005, solo redondeo, con el mismo
+  criterio que el Test A.
+- **Desglose de los dos denominadores:** suma al total y `unmatched = 0`.
+- **Hallazgo AINEs:** el cociente suspect/any está entre 1,5 y 1,9, y los IC
+  no se tocan.
+- **Hallazgo anti-TNF:** el cambio es menor al 2 % y los IC se superponen.
+
+### Tests que se movieron
+
+**Ninguno.** El default sigue en `any`; sumé tests y no cambié ninguno
+existente.
+
+### Default de `--drug-role`
+
+Lo dejé en `any`. Ahora `suspect` es usable, pero exige una key y tarda
+desde minutos hasta una hora o más, y eso no puede ser lo que pasa al
+correr el comando sin opciones. Si lo querés en `suspect`, es una línea en
+`cli.py`.
+
+### README
+
+- La tabla del eje 1 ahora muestra los cuatro pares exactos más el
+  porcentaje de reportes sospechosos por clase. Las seis filas de
+  ketoprofeno y piroxicam quedan como "drogas individuales".
+- El resumen de los tres ejes quedó así:
+  - clase: hasta ×5,5, con piso de 30 casos;
+  - rol: ×1,6–1,8 en AINEs, hasta ×3,1 en una droga, ×1,01 en anti-TNF;
+  - agrupamiento de términos: hasta ×1,15.
+- Las secciones de instalación, uso y tests explican la key, el progreso, la
+  forma de retomar una corrida y que el refresh completo tarda unas dos horas.
+
+## Estado al cerrar esta tanda
+
+- **pytest: 170 pasados, 0 fallados.** No se ajustó ninguna tolerancia.
+- Los tres ejes están medidos y en el README, y el de rol es exacto en los
+  cuatro pares.
+- La key no está en el repo. Para verificarlo: `git log -p | grep -c <key>`
+  tiene que dar 0. Las fixtures tienen un test que lo comprueba.
+
+## Preguntas abiertas (nuevas)
+
+1. **Titular del eje de clase:** ¿×5,5 (máximo en PT únicos) o ×6,7
+   (incluye `tuberculosis_all`)? Elegí el primero.
+2. **Piso de 30 casos:** es estable entre 10 y 50 y se mueve a 100. ¿Lo
+   dejamos fijo o lo reportamos como curva?
+3. **Valores de referencia de los AINEs:** dado que coinciden con el conteo
+   en cualquier rol, ¿los reemplazamos por tests de regresión (pregunta 7
+   de la segunda tanda)?
+4. **Sensibilidad de clase en modo suspect:** cuesta una corrida por
+   miembro, del orden de horas para las dos clases. ¿Vale la pena para
+   cruzar los ejes de rol y clase?

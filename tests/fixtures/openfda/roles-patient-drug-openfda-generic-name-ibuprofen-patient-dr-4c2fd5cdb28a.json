@@ -1,0 +1,13 @@
+{
+  "params": {
+    "search": "(patient.drug.openfda.generic_name:\"ibuprofen\" patient.drug.openfda.generic_name:\"naproxen\" patient.drug.openfda.generic_name:\"diclofenac\" patient.drug.openfda.generic_name:\"ketoprofen\" patient.drug.openfda.generic_name:\"indomethacin\" patient.drug.openfda.generic_name:\"piroxicam\" patient.drug.openfda.generic_name:\"meloxicam\" patient.drug.openfda.generic_name:\"celecoxib\" patient.drug.openfda.generic_name:\"ketorolac\" patient.drug.openfda.generic_name:\"etodolac\" patient.drug.openfda.generic_name:\"nabumetone\" patient.drug.openfda.generic_name:\"sulindac\")",
+    "role_breakdown": "celecoxib,diclofenac,etodolac,ibuprofen,indomethacin,ketoprofen,ketorolac,meloxicam,nabumetone,naproxen,piroxicam,sulindac"
+  },
+  "retrieved_utc": "2026-12-05T02:23:03+00:00",
+  "total": 775835,
+  "breakdown": {
+    "suspect": 344426,
+    "non_suspect": 431409,
+    "unmatched": 0
+  }
+}
