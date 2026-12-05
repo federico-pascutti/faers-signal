@@ -58,6 +58,8 @@ RATE_PER_MINUTE = 240  # límite de openFDA, con y sin key
 PAGE_WITH_KEY = 1000
 KB_PER_REPORT = 29  # medido: 28,0 MB por página de 1000 reportes
 SECONDS_PER_PAGE = 2.5  # medido con key: ~2,3 s por página de 1000
+MIN_PAGE = 10
+GATEWAY_TIMEOUT = 504  # el gateway de openFDA corta a los ~30 s
 
 
 class FixtureMissingError(RuntimeError):
@@ -112,6 +114,13 @@ def strip_api_key(url: str) -> str:
     parts = urlsplit(url)
     query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k != "api_key"]
     return urlunsplit(parts._replace(query=urlencode(query)))
+
+
+def set_limit(url: str, n: int) -> str:
+    """La misma URL con limit=n (el cursor search_after no depende de limit)."""
+    parts = urlsplit(url)
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k != "limit"]
+    return urlunsplit(parts._replace(query=urlencode(query + [("limit", str(n))])))
 
 
 def format_duration(seconds: float) -> str:
@@ -189,7 +198,7 @@ class OpenFDAClient:
         session=None,
         base_url: str = BASE_URL,
         pause: float = 0.0,
-        max_retries: int = 6,
+        max_retries: int = 8,  # 2+4+…+120+120 s ≈ 6 min: un 504 pasajero no corta una corrida larga
         max_reports: int = 2_000_000,
         progress: Callable[[dict], None] | None = None,
         sleep: Callable[[float], None] = time.sleep,
@@ -233,8 +242,9 @@ class OpenFDAClient:
     def _redact(self, text: str) -> str:
         return text.replace(self.api_key, "***") if self.api_key else text
 
-    def _request(self, url: str):
+    def _request(self, url: str, fail_fast: tuple[int, ...] = ()):
         """GET con límite de 240/min y reintentos ante 429, 5xx y errores de red.
+        Los códigos de `fail_fast` se devuelven sin reintentar.
 
         Los errores nunca muestran la URL: podría llevar la API key."""
         for attempt in range(self.max_retries + 1):
@@ -250,6 +260,8 @@ class OpenFDAClient:
                     ) from None
                 self._sleep(min(2 ** attempt * 2, 120))
                 continue
+            if resp.status_code in fail_fast:
+                break
             if resp.status_code == 429 or resp.status_code >= 500:
                 if last:
                     break
@@ -337,15 +349,34 @@ class OpenFDAClient:
         return expected
 
     def _pages(self, url: str) -> Iterator[tuple[list[dict], str | None]]:
-        """Una página por vez: (reportes, URL de la siguiente SIN api_key)."""
+        """Una página por vez: (reportes, URL de la siguiente SIN api_key).
+
+        Tamaño de página adaptativo: hay tramos de reportes enormes (medido:
+        100 reportes de AINEs = 50 MB) donde una página de 1000 supera el
+        timeout de ~30 s del gateway y da 504. Ante un 504 la página se divide
+        por 4 (hasta MIN_PAGE) y, tras 5 páginas buenas, se vuelve a duplicar.
+        Como search_after es un cursor, cambiar `limit` no saltea ni repite
+        reportes; igual se verifica al final que el total cierre."""
+        max_page = PAGE_WITH_KEY if self.api_key else 100
+        self.page_size, good = max_page, 0
         while url:
-            resp = self._request(self._with_key(url))
+            shrinkable = self.page_size > MIN_PAGE
+            resp = self._request(
+                self._with_key(set_limit(url, self.page_size)),
+                fail_fast=(GATEWAY_TIMEOUT,) if shrinkable else (),
+            )
+            if resp.status_code == GATEWAY_TIMEOUT and shrinkable:
+                self.page_size, good = max(MIN_PAGE, self.page_size // 4), 0
+                continue
             if resp.status_code != 200:
                 raise OpenFDAError(f"openFDA devolvió {resp.status_code}: {self._redact(resp.text)[:300]}")
             nxt = getattr(resp, "links", {}).get("next", {}).get("url")
             nxt = strip_api_key(nxt) if nxt else None
             results = resp.json().get("results", [])
             del resp
+            good += 1
+            if self.page_size < max_page and good >= 5:
+                self.page_size, good = min(max_page, self.page_size * 2), 0
             yield results, nxt
             url = nxt
 
@@ -412,7 +443,8 @@ class OpenFDAClient:
         rate = (seen - seen0) / elapsed if elapsed > 0 and seen > seen0 else None
         eta = (expected - seen) / rate if rate else None
         self.progress({"label": label, "seen": seen, "expected": expected,
-                       "rate": rate, "eta": eta, "resumed_from": seen0})
+                       "rate": rate, "eta": eta, "resumed_from": seen0,
+                       "page_size": getattr(self, "page_size", None)})
 
     @staticmethod
     def _write_json(path: Path, record: dict) -> None:

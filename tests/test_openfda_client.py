@@ -178,10 +178,11 @@ class PagedSession(FakeSession):
 
     Como la API real, el link "next" NO trae la api_key."""
 
-    def __init__(self, totals, pages, fail_at=None):
+    def __init__(self, totals, pages, fail_at=None, heavy=None):
         super().__init__(totals)
         self.pages = pages  # search -> lista de páginas (listas de reportes)
         self.fail_at = fail_at  # (search, página) que responde 500
+        self.heavy = heavy  # (search, página, límite máx.) que da 504 si limit > máx.
 
     def get(self, url, timeout):
         q = {k: v[0] for k, v in parse_qs(urlparse(url).query).items()}
@@ -191,6 +192,8 @@ class PagedSession(FakeSession):
         i = int(q.get("page", 0))
         if self.fail_at == (q["search"], i):
             return FakeResponse(500, {"error": "boom"})
+        if self.heavy and self.heavy[:2] == (q["search"], i) and int(q["limit"]) > self.heavy[2]:
+            return FakeResponse(504, {"error": "Gateway Time-out"})
         resp = FakeResponse(200, {"results": self.pages[q["search"]][i]})
         if i + 1 < len(self.pages[q["search"]]):
             base = strip_api_key(url).split("&page=")[0]
@@ -364,3 +367,33 @@ def test_rate_limiter_no_pasa_de_240_por_minuto():
 
 def test_strip_api_key():
     assert strip_api_key("https://x/y?search=a&api_key=K&limit=1") == "https://x/y?search=a&limit=1"
+
+
+def test_504_por_pagina_pesada_achica_la_pagina_sin_perder_reportes(tmp_path):
+    """Medido en la corrida real: una página de 1000 reportes de AINEs da 504
+    (timeout del gateway) y la misma página con limit=100 da 200."""
+    s = PagedSession(ROLE_TOTALS, PAGES, heavy=(DQ, 1, 100))
+    progress = []
+    c = role_client(tmp_path, s, progress=progress.append)
+    assert c.role_breakdown("ibuprofen", DQ) == {"suspect": 4, "non_suspect": 2, "unmatched": 0}
+    limits = [(q.get("page", "0"), q["limit"]) for q in s.calls if q.get("limit") != "1"]
+    # 1000 -> 504 -> 250 -> 504 -> 62 -> 200; la página siguiente sigue en 62
+    assert limits == [("0", "1000"), ("1", "1000"), ("1", "250"), ("1", "62"), ("2", "62")]
+    assert progress[-1]["page_size"] == 62
+
+
+def test_la_pagina_vuelve_a_crecer_despues_del_tramo_pesado(tmp_path):
+    many = {DQ: [[_report(S_)]] * 9}
+    s = PagedSession({**ROLE_TOTALS, DQ: 9}, many, heavy=(DQ, 0, 250))
+    role_client(tmp_path, s).role_breakdown("ibuprofen", DQ)
+    limits = [q["limit"] for q in s.calls if q.get("limit") != "1"]
+    # 1 intento fallido + 9 páginas: 5 de 250, y las 4 restantes ya de 500
+    assert limits == ["1000", "250", "250", "250", "250", "250", "500", "500", "500", "500"]
+
+
+def test_504_con_pagina_minima_reintenta_y_despues_falla(tmp_path):
+    s = PagedSession(ROLE_TOTALS, PAGES, heavy=(DQ, 0, 1))
+    with pytest.raises(OpenFDAError, match="504"):
+        role_client(tmp_path, s, max_retries=2).role_breakdown("ibuprofen", DQ)
+    limits = [q["limit"] for q in s.calls if q.get("limit") != "1"]
+    assert limits == ["1000", "250", "62", "15", "10", "10", "10"]
