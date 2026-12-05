@@ -743,3 +743,26 @@ titular y el ejemplo no eran del mismo par, y el titular era ruido.
   junta PS y SS. Por eso el README dice que los archivos trimestrales
   "permiten distinguir" sospechosa primaria de secundaria, sin afirmar qué
   hace openFDA internamente.
+
+### Addendum a las Tareas 1 y 3: lo que enseñó la corrida real
+
+- **Anti-TNF terminó bien** (1.604.337 reportes). El ritmo empezó en unos
+  530 reportes/s y bajó durante la noche.
+- **AINEs se cortó dos veces con `504 Gateway Time-out`.** La primera fue en
+  el 70,1 % (544.000 de 775.835), tras agotar los reintentos. La segunda, al
+  retomar, en la primera página.
+  - **Diagnóstico.** No es una caída del servidor: un conteo simple responde
+    en 1,2 s. Es *esa* página: a partir de ahí los reportes son enormes (100
+    reportes = 50 MB; una página de 1.000 de piroxicam pesa 140 MB). El
+    gateway de openFDA corta a los ~30 s, así que con `limit=1000` da 504 y
+    con `limit=100` responde en 3,5 s.
+  - **Arreglo: página adaptativa.** Ante un 504, el tamaño de página se
+    divide por 4 sin agotar los reintentos (1000 → 250 → 62 → 15 → 10).
+    Después de 5 páginas buenas se vuelve a duplicar. Como `search_after` es
+    un cursor, cambiar `limit` no saltea ni repite reportes, y el chequeo
+    final de que el total cierre lo garantiza igual. Hay 3 tests nuevos. El
+    progreso muestra el tamaño de página cuando es menor a 1.000.
+  - **Reintentos.** Para el resto de los errores (429, otros 5xx, red) el
+    default pasó de 6 a 8 reintentos, unos 6 minutos de backoff en total.
+  - **El punto de control funcionó como estaba pensado:** cada corte se
+    retomó desde los 544.000 reportes ya contados, sin repetir trabajo.

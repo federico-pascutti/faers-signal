@@ -118,6 +118,8 @@ def _progress_printer():
             msg = f"[rol] {p['label']}: {seen:,}/{expected:,} ({100 * seen / expected:.1f} %)"
             if p["rate"]:
                 msg += f" · {p['rate']:,.0f} reportes/s · faltan ~{format_duration(p['eta'])}"
+            if p.get("page_size") and p["page_size"] < 1000:
+                msg += f" · páginas de {p['page_size']} (tramo pesado)"
         else:
             return
         last[0] = now
