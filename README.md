@@ -25,6 +25,30 @@ En FAERS cada droga de un reporte tiene un rol: sospechosa, concomitante o
 interactuante. Contar también las concomitantes agrega a la fila de la droga
 reportes donde nadie la señaló como responsable.
 
+**Los cuatro pares conocidos, con conteo exacto** (numerador y denominador;
+se recorrieron 1.604.337 reportes anti-TNF y 775.835 de AINEs):
+
+| Clase + evento | PRR, cualquier rol (IC95) | PRR, solo sospechosa (IC95) | Cociente |
+|---|---|---|---:|
+| anti-TNF + tuberculosis | 8,10 (7,82–8,39) | 8,18 (7,89–8,47) | 1,01 |
+| AINEs + hemorragia GI   | 2,38 (2,32–2,44) | 3,78 (3,67–3,89) | 1,59 |
+| AINEs + úlcera gástrica | 6,33 (6,11–6,56) | 10,73 (10,32–11,16) | 1,70 |
+| AINEs + melena          | 4,13 (3,98–4,30) | 7,43 (7,12–7,75) | 1,80 |
+
+| Clase | Reportes | Con la droga sospechosa |
+|---|--:|--:|
+| anti-TNF | 1 604 337 | 1 558 792 (97,2 %) |
+| AINEs    | 775 835   | 344 426 (44,4 %) |
+
+El rol importa según cómo se use la droga. Los anti-TNF casi siempre se
+reportan como sospechosos, y el PRR cambia un 1 %. Los AINEs aparecen en más
+de la mitad de sus reportes como medicación concomitante: al contarlos, el
+denominador `a+b` crece mucho más que los casos, y la señal se diluye. Contando
+solo como sospechosa, el PRR de los AINEs sube entre 1,6 y 1,8 veces, y los
+IC95 de los dos modos no se superponen.
+
+En drogas individuales el efecto puede ser mayor:
+
 | Droga + evento | PRR, cualquier rol (IC95) | PRR, solo sospechosa (IC95) | Cociente |
 |---|---|---|---:|
 | ketoprofeno + hemorragia GI   | 2,34 (1,97–2,79) | 2,63 (2,04–3,39)   | 1,12 |
@@ -35,7 +59,12 @@ reportes donde nadie la señaló como responsable.
 | piroxicam + melena            | 3,29 (2,16–4,99) | 10,16 (6,41–16,08) | 3,09 |
 
 Solo el 42 % de los reportes de ketoprofeno y el 26 % de los de piroxicam los
-tienen como sospechosos. Contar concomitantes diluye la señal hasta 3 veces.
+tienen como sospechosos.
+
+El **default sigue siendo `--drug-role any`**: no necesita API key y corre en
+segundos. `--drug-role suspect` es exacto, pero recorre todos los reportes de
+la droga: unos minutos para una droga chica, alrededor de una hora para la
+clase anti-TNF.
 
 **Ojo:** openFDA no permite pedir "solo sospechosa" con una consulta: la
 consulta obvia falla en silencio. Ver la sección
@@ -81,8 +110,9 @@ Agrupar casi duplica los casos de tuberculosis, pero el PRR cambia un 2 %. Es
 el eje que menos mueve el PRR: sobre todo gana precisión.
 
 **En resumen:** sobre estos datos, la composición de la clase (hasta ×5,5
-entre miembros con al menos 30 casos) y el rol de la droga (hasta ×3,1) mueven el PRR mucho más que el agrupamiento
-de términos (hasta ×1,15).
+entre miembros con al menos 30 casos) y el rol de la droga (×1,6–1,8 en la
+clase AINEs, hasta ×3,1 en una droga individual, pero solo ×1,01 en anti-TNF)
+mueven el PRR mucho más que el agrupamiento de términos (hasta ×1,15).
 
 ## El filtro de rol de openFDA falla en silencio
 
@@ -218,9 +248,17 @@ pip install .            # solo el paquete
 pip install ".[dev]"     # con pytest, para correr los tests
 ```
 
-Opcional: con una API key de openFDA (gratuita) el límite diario de consultas
-es mayor. Se toma de la variable de entorno `OPENFDA_API_KEY` y nunca se
-guarda en la caché.
+**API key de openFDA:** no hace falta para el modo por defecto, pero sí para
+`--drug-role suspect`, que recorre reportes. Es gratuita: se pide en
+<https://open.fda.gov/apis/authentication/> con un email. Se lee **solo** de
+la variable de entorno:
+
+```bash
+export OPENFDA_API_KEY=...   # en la terminal; nunca en un archivo del repo
+```
+
+No se escribe en la caché, en los puntos de control ni en los mensajes de
+error. Archivos como `.env` o `*.key` están en `.gitignore` por si acaso.
 
 ## Uso
 
@@ -235,7 +273,8 @@ faers-signal pairs --drug infliximab --top 10
 # (--min-cases: piso de casos para el cociente principal, default 30)
 faers-signal class-sensitivity --drug tnf_inhibitors --event TUBERCULOSIS
 
-# Contar la droga solo como sospechosa (descarga reportes; solo drogas chicas)
+# Contar la droga solo como sospechosa (exige OPENFDA_API_KEY; recorre los
+# reportes de la droga: segundos para piroxicam, ~1 h para la clase anti-TNF)
 faers-signal pairs --drug piroxicam --event MELAENA --drug-role suspect
 ```
 
@@ -272,8 +311,15 @@ Y escribe `salida/faers_nsaids.csv` y `salida/faers_nsaids.md`.
 Opciones útiles: `--out-dir` (carpeta de salida), `--cache-dir` (dónde se
 guardan las respuestas de la API; por defecto `~/.cache/faers-signal`),
 `--offline` (solo caché, sin red), `--refresh` (ignorar la caché),
-`--drug-role {any,suspect}` y `--max-download` (tope de reportes a bajar en
-modo `suspect`, por defecto 20 000).
+`--drug-role {any,suspect}` y `--max-download` (tope de reportes a recorrer
+en modo `suspect`, por defecto 2 000 000).
+
+En modo `suspect` el progreso sale por stderr (reportes recorridos, ritmo y
+tiempo restante). Se respetan los 240 pedidos por minuto de openFDA, con
+reintentos ante errores 429, 5xx y de red. Si la corrida se corta, los conteos
+hechos quedan en un punto de control y **repetir el mismo comando la retoma**.
+Los reportes nunca se guardan: se cuenta el rol en cada página y la página se
+descarta.
 
 ## Tests
 
@@ -286,8 +332,9 @@ pytest --refresh-fixtures   # vuelve a consultar la API real y sobrescribe las f
 cada trimestre. Si se regeneran, los números cambian, y algunos tests de
 regresión (por ejemplo, el PRR exacto de los tres anti-TNF clásicos) van a
 fallar a propósito para avisar que los datos se movieron. Un refresh completo
-hace unos 450 pedidos (por las descargas de rol) y tarda unos 20 minutos sin
-API key.
+exige `OPENFDA_API_KEY` y tarda alrededor de **dos horas**, por las
+recorridas de rol de las clases anti-TNF y AINEs. Los tests normales corren
+sin red y sin key: la key real nunca llega a un test.
 
 Los tests cubren siete tipos de verificación: recuperación de señales
 conocidas, verificación cruzada (PRR en aritmética racional exacta; simetría
@@ -303,6 +350,9 @@ verificada, y **la tolerancia de ±20 % es una elección de este proyecto, sin
 respaldo bibliográfico**. Para anti-TNF + tuberculosis, en lugar de un rango de
 literatura, los tests afirman lo que mide este pipeline con una definición
 explícita, y que el PRR de infliximab supera más de 3 veces al de etanercept.
+Los valores de referencia de los AINEs coinciden con el conteo en **cualquier
+rol**. Contando solo como sospechosa (3,78; 10,73; 7,43) quedarían los tres
+fuera del ±20 %. Por eso esos tests fijan `drug_role="any"` explícitamente.
 
 ## Las estadísticas, en lenguaje llano
 

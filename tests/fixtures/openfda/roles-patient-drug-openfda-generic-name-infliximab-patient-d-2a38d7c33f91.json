@@ -1,0 +1,13 @@
+{
+  "params": {
+    "search": "(patient.drug.openfda.generic_name:\"infliximab\" patient.drug.openfda.generic_name:\"adalimumab\" patient.drug.openfda.generic_name:\"etanercept\" patient.drug.openfda.generic_name:\"certolizumab pegol\" patient.drug.openfda.generic_name:\"golimumab\")",
+    "role_breakdown": "adalimumab,certolizumab pegol,etanercept,golimumab,infliximab"
+  },
+  "retrieved_utc": "2026-12-04T22:56:44+00:00",
+  "total": 1604337,
+  "breakdown": {
+    "suspect": 1558792,
+    "non_suspect": 45545,
+    "unmatched": 0
+  }
+}
