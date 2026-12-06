@@ -274,6 +274,8 @@ def format_study(res) -> str:
     lines += [f"| {s['step']} | {s['units']:,} | {s['excluded']:,} | {_detail(s.get('detail'))} |"
               for s in res.flow]
     lines.append("")
+    for w in res.details.get("warnings", []):
+        lines += [f"> **Aviso:** {w}", ""]
     if res.signal is not None:
         lines.append(format_pair(res.signal))
     else:

@@ -1359,3 +1359,38 @@ Recalculé el desglose de los 150 casos (fecha de la versión más reciente:
   categorías (y tenía 2 resultados ajenos a los 150). Ahora la advertencia
   aclara qué campo de fecha usa cada comparación y cita la comparación
   equivalente: 135 contra 137.
+
+## Aviso de publicación tardía con `date_field = "init_fda_dt"`
+
+Decisión del usuario: avisar, sin cargar el trimestre siguiente.
+
+- **Cuándo avisa:** con `date_field = "init_fda_dt"` y el último trimestre
+  cargado igual al último del período, o anterior. El aviso va a
+  `details.warnings`, al reporte Markdown (como "Aviso") y a la consola.
+  Cita la FAQ 2 y dice qué trimestre habría que cargar.
+- **Estimación**, en `details.late_publication`, con los trimestres
+  cargados solamente:
+  - para cada trimestre Q anterior al último se cuentan los casos de FAERS
+    con INIT_FDA_DT en Q que aparecen por primera vez en Q (a tiempo) y en
+    Q+1 (tarde);
+  - estimado = a tiempo en el último trimestre × tarde / a tiempo.
+- **Límites de la estimación:**
+  - es de casos de todo FAERS, antes de filtros, no por celda;
+  - subestima, porque no cuenta los que salen dos o más trimestres
+    después;
+  - con un solo trimestre cargado no hay estimación: queda solo el aviso.
+
+**Sobre 2019** (infliximab + TB, configuración del test lento):
+
+- 6,06 % de los casos recibidos en 2019Q1–Q3 salió un trimestre tarde. Para
+  2019Q4 estima unos **20.804** casos.
+- Contraste, cargando también 2020Q1: N pasa de 1.409.225 a 1.425.640
+  (+16.415 netos) y `a`, de 135 a **137**, que son los dos casos de octubre
+  de 2019 (16872340 y 16939086).
+- El neto real es menor que la estimación porque la versión de 2020Q1 de
+  algunos casos cambia o los saca del período. El orden de magnitud
+  coincide.
+
+- pytest: 268 pasados, 1 deseleccionado. Son 6 tests nuevos: aviso sí y
+  no, sin aviso con otras fechas, que no carga el trimestre siguiente,
+  estimación con datos armados a mano y caso sin estimación posible.
