@@ -1219,3 +1219,17 @@ conteo de ~28 de la primera tanda salía de la búsqueda por `generic_name`.
 Con `receivedate` contra `init_fda_dt` (punto 4) esos 29 casos de primera
 versión en 2019 deberían volver a coincidir. Los 4 con primera versión
 anterior a 2019 salen de los dos lados.
+
+## 3. `date_field = "init_fda_dt"`
+
+- **Nueva opción:** `date_field = "init_fda_dt"`, la fecha en que la FDA
+  recibió la primera versión del caso. Se lee de la versión que eligió la
+  deduplicación, como las otras fechas. LAERS no tiene ese campo, así que
+  allí cuenta como fecha faltante (se informa, no se descarta en silencio).
+- **Fixtures:** antes `init_fda_dt` copiaba el `fda_dt` de cada versión.
+  Ahora es el `fda_dt` de la primera versión del caso, como en el dato
+  real. Ningún conteo existente cambió.
+- **Test nuevo:** el caso 1001 (primera versión en 2012Q4, versión elegida
+  de 2019Q1) entra con `init_fda_dt` en 2012Q4 y no con `fda_dt`. En los
+  fixtures, el período 2012Q4 da N = 5 con `init_fda_dt` y N = 4 con
+  `fda_dt`.

@@ -142,11 +142,16 @@ def _row(header: list[str], values: dict[str, str]) -> str:
     return "$".join(values.get(h.strip(" |").lower(), "") for h in header)
 
 
+def _first_fda_dt(cid: str) -> str:
+    """INIT_FDA_DT de FAERS: el FDA_DT de la primera versión del caso (LAERS no la tiene)."""
+    return min((c.fda for q, cases in CASES.items() if q != "2012Q3" for c in cases if c.cid == cid), default="")
+
+
 def _demo_values(c: Case) -> dict[str, str]:
     return {
         "isr": c.pid, "case": c.cid, "primaryid": c.pid, "caseid": c.cid, "caseversion": c.ver or "",
         "i_f_code": "F" if (c.ver or "1") != "1" else "I", "i_f_cod": "I", "event_dt": c.ev,
-        "fda_dt": c.fda, "init_fda_dt": c.fda, "rept_cod": "EXP", "age": c.age, "age_cod": c.age_cod,
+        "fda_dt": c.fda, "init_fda_dt": _first_fda_dt(c.cid), "rept_cod": "EXP", "age": c.age, "age_cod": c.age_cod,
         "sex": c.sex, "gndr_cod": c.sex, "occp_cod": c.occp, "reporter_country": c.rep_country,
         "occr_country": c.occr_country or "", "rept_dt": c.fda,
     }

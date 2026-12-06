@@ -218,6 +218,19 @@ def test_periodo_por_fecha_de_evento_cuenta_los_casos_sin_fecha(quarterly_dir):
     assert cells(res) == (1, 0, 2, 3)
 
 
+def test_periodo_por_init_fda_dt_usa_la_primera_version(quarterly_dir):
+    # 1001 se recibió por primera vez en 2012 (v1, 2012Q4) y su versión elegida
+    # es la v3 de 2019Q1: entra por init_fda_dt 2012, no por fda_dt 2012.
+    period = ["2012-10-01", "2012-12-31"]
+    by_init = run(quarterly_dir, date_field="init_fda_dt", period=period)
+    by_fda = run(quarterly_dir, date_field="fda_dt", period=period)
+    assert by_init.details["date"]["field"] == "init_fda_dt"
+    assert by_init.details["date"]["missing"] == 3  # los casos de LAERS no tienen INIT_FDA_DT
+    assert by_init.counts["N"] > by_fda.counts["N"]
+    assert by_init.counts["N"] == 5  # 1001, 3000, 1002, 1003, 1004: primera versión en 2012Q4
+    assert by_fda.counts["N"] == 4   # 1001 queda afuera: su versión elegida es de 2019
+
+
 def test_periodo_por_fda_dt_por_defecto_son_los_limites_del_rango(quarterly_dir):
     res = run(quarterly_dir, date_field="fda_dt")
     assert res.config.period == ("2012-07-01", "2019-03-31")
