@@ -27,6 +27,22 @@ def pytest_addoption(parser):
         default=False,
         help="Volver a consultar la API real de openFDA y sobrescribir las fixtures.",
     )
+    parser.addoption(
+        "--run-slow",
+        action="store_true",
+        default=False,
+        help="Correr los tests marcados slow (red y datos reales; nunca en CI). "
+        "Usar junto con -m slow, porque por defecto se excluyen.",
+    )
+
+
+def pytest_collection_modifyitems(config, items):
+    if config.getoption("--run-slow"):
+        return
+    skip = pytest.mark.skip(reason="test lento con red y datos reales: correr con -m slow --run-slow")
+    for item in items:
+        if "slow" in item.keywords:
+            item.add_marker(skip)
 
 
 @pytest.fixture(autouse=True)
