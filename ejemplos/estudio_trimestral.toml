@@ -1,0 +1,28 @@
+# Plantilla de configuración para `faers-signal quarterly-study --config`.
+# Todas las claves están en el README ("Archivos trimestrales de FAERS").
+# El par es uno de los ya analizados en este repo (infliximab + tuberculosis).
+
+label = "infliximab"
+quarters = ["2019Q1", "2019Q4"]          # archivos que se cargan
+dedup_rule = "fda"                       # none | fda | latest_primaryid
+# deleted_cases = "range_end"            # range_end | all_downloaded | ignore
+# merge_laers_faers = false              # ¿CASE de LAERS == CASEID de FAERS?
+date_field = "quarter"                   # quarter | fda_dt | event_dt
+# period = ["2019-01-01", "2019-12-31"]  # solo con fda_dt o event_dt
+
+roles = ["PS", "SS"]                     # PS, SS, C, I (y DN desde 2024Q4)
+event_pts = ["TUBERCULOSIS"]
+drug_names = ["INFLIXIMAB"]
+drug_match = "contains"                  # exact | contains (incluye INFLIXIMAB-DYYB, etc.)
+drug_fields = "prod_ai_then_drugname"    # o "both" si drug_names trae marcas
+include_combinations = true
+
+comparator = "all"                       # "all" o una lista: ["ADALIMUMAB", "ETANERCEPT"]
+excluded_role_cases = "comparator"       # comparator | exclude
+
+[filters]                                # todos opcionales
+# country = ["US"]
+# country_field = "occr_country"         # occr_country | reporter_country
+# reporter = ["MD", "PH", "OT"]
+# sex = ["F"]
+# age_years = [18, 65]
