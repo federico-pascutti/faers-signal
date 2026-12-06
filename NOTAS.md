@@ -1074,3 +1074,49 @@ arriba.
 - **En contra de darlo por sentado:** 4.732 ISR de 2012Q3 también coinciden
   con algún `caseid` de 2012Q4.
 - No hay documentación de la FDA que lo confirme.
+
+## 2. Test lento: ahora por principio activo de los dos lados — sigue sin cerrar
+
+Cambio pedido:
+
+- **openFDA:** `patient.drug.activesubstance.activesubstancename:"infliximab"`.
+- **ASCII:** `drug_fields = "both"`, `contains INFLIXIMAB`.
+- **Sin cambios:** año 2019, `receiptdate` contra `fda_dt` (fecha de la
+  versión más reciente), todos los roles, regla FDA y tolerancia de ±15 %.
+
+**Resultado:**
+
+| Fuente | a | a+b |
+|---|--:|--:|
+| ASCII | 150 | 19.682 |
+| openFDA | 118 | 14.813 |
+| Cociente | 0,79 | 0,75 |
+
+Falla, y **lo dejé fallando**, sin cambiar la tolerancia ni el criterio de
+fecha.
+
+Por qué no cierra, con el desglose de la búsqueda caso por caso
+(`safetyreportid`) de la tanda anterior:
+
+- De los 150 casos de ASCII, **117** tienen en openFDA un `receiptdate` de
+  2019 y la tuberculosis (75 con `generic_name` infliximab + 42 sin bloque
+  `openfda`). openFDA cuenta 118: el cambio a principio activo recuperó
+  justamente los casos sin armonizar.
+- Los **33** restantes tienen su última versión en 2020 (16), 2021 (8),
+  2022 (5), 2023 (3) o 2024 (1). openFDA solo guarda la última versión de
+  cada caso; el ASCII de 2019 trae la versión de 2019.
+- En `a+b` pasa lo mismo, y es razonable que el efecto sea mayor: un año de
+  archivos acumula versiones que después se actualizaron. Además pesan los
+  eliminados publicados después de 2019, que openFDA ya aplicó. No lo
+  desglosé caso por caso: son 19.682 casos.
+
+**Cómo podría cerrar, si lo querés** (no lo hice: cambia el criterio pedido):
+
+- (a) cargar en ASCII también los trimestres posteriores (2020–2026) y
+  aplicar todas las listas de eliminados; así la versión elegida es la
+  última a hoy, como en openFDA;
+- (b) comparar por `receivedate` (primera versión) contra `init_fda_dt`.
+
+El hallazgo original (150 contra 76 por `generic_name`, con el desglose
+75 / ~47 sin bloque `openfda` / ~28 actualizados después) queda arriba, en
+la sección "Test lento" de la tanda anterior.

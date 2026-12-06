@@ -500,22 +500,25 @@ del lector o los conteos.
 ### Comparación con openFDA
 
 `tests/test_quarterly_vs_openfda.py` es un test lento y opcional, fuera de
-CI (`pytest -m slow --run-slow`). Compara infliximab + tuberculosis en 2019
-con las dos fuentes, con una tolerancia de ±15 %, **elegida por este
-proyecto, sin respaldo bibliográfico**. **Hoy falla**: ASCII cuenta
-a = 150 y openFDA, 76. Ya está diagnosticado, porque los 150 casos se
-buscaron uno por uno en openFDA:
+CI (`pytest -m slow --run-slow`). Compara infliximab + tuberculosis en 2019,
+contando la droga **por principio activo** de los dos lados:
 
-- **75** coinciden con la consulta de openFDA;
-- **~47** tienen la tuberculosis y el infliximab (`activesubstancename`
-  INFLIXIMAB), pero openFDA no les armó el bloque `openfda`, y por lo tanto
-  no tienen `generic_name`. Son nombres que no están en el SPL de EE. UU.:
-  `INFLIXIMAB, RECOMBINANT`, `REVELLEX`, `REMSIMA`;
-- **~28** se actualizaron después de 2019, y openFDA solo tiene su última
-  versión, con otra fecha.
+- openFDA, por `activesubstancename`;
+- ASCII, con `drug_fields = "both"`.
 
-La búsqueda por `generic_name` de openFDA se pierde así casi un tercio de
-los casos de ese par. Detalle en NOTAS.md.
+El período es la fecha de la versión más reciente: `receiptdate` en
+openFDA y `fda_dt` en ASCII. La tolerancia es de ±15 %, **elegida por este
+proyecto, sin respaldo bibliográfico**.
+
+**Hoy no cierra:** a = 150 en ASCII contra 118 en openFDA, y a+b = 19.682
+contra 14.813. La diferencia de `a` está explicada caso por caso:
+
+- 117 de los 150 casos tienen en openFDA un `receiptdate` de 2019;
+- los otros 33 se actualizaron entre 2020 y 2024, y openFDA solo guarda la
+  última versión de cada caso.
+
+Con un solo año de archivos ASCII ese desfase no se puede igualar. Detalle
+en NOTAS.md.
 
 ## Las estadísticas, en lenguaje llano
 
