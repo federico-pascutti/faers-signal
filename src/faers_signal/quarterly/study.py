@@ -8,7 +8,14 @@ pasos, y cada uno informa cuántas unidades entran y cuántas salen:
 2. Deduplicación (`dedup_rule`, `merge_laers_faers`; ver dedup.py).
 3. Casos eliminados (`deleted_cases`).
 4. Período por fecha (`date_field`, `period`), salvo `date_field="quarter"`,
-   donde el período es directamente el de los archivos cargados.
+   donde el período es directamente el de los archivos cargados. Las
+   fechas se leen de la versión que eligió la deduplicación:
+   - `fda_dt`: cuándo recibió la FDA ESA versión (equivale a `receiptdate`
+     de openFDA cuando la versión elegida es la última que existe);
+   - `init_fda_dt`: cuándo recibió la FDA la PRIMERA versión del caso
+     (equivale a `receivedate` de openFDA). No existe en LAERS: allí cuenta
+     como fecha faltante;
+   - `event_dt`: fecha del evento adverso.
 5. Filtros opcionales: país, tipo de reportante, sexo, edad.
 6. Clasificación de cada unidad en la tabla 2x2.
 
@@ -67,7 +74,7 @@ from .ingest import MissingDataError, PARQUET, load_report, quarter_dir, table_p
 from .quarters import FIRST_DELETED_LIST, Quarter, quarter_range
 
 ROLES = ("PS", "SS", "C", "I", "DN")
-DATE_FIELDS = ("quarter", "fda_dt", "event_dt")
+DATE_FIELDS = ("quarter", "fda_dt", "init_fda_dt", "event_dt")
 DRUG_MATCHES = ("exact", "contains")
 DRUG_FIELDS = ("prod_ai_then_drugname", "both")
 EXCLUDED_ROLE_CASES = ("comparator", "exclude")
@@ -235,7 +242,7 @@ class StudyConfig:
             if self.period is not None:
                 raise StudyConfigError(
                     'Con date_field="quarter" el período son los trimestres cargados: no pases period, '
-                    'o elegí date_field="fda_dt" o "event_dt"')
+                    'o elegí date_field="fda_dt", "init_fda_dt" o "event_dt"')
             period = None
         else:
             raw = self.period or (qs[0].first_day.isoformat(), qs[-1].last_day.isoformat())
@@ -395,7 +402,7 @@ def compute_counts(data_dir: str | Path, cfg: StudyConfig) -> StudyResult:
     # 1. DEMO
     con.execute(f"""
         CREATE TEMP TABLE demo AS
-        SELECT quarter, qidx, source, primaryid, caseid, caseversion, fda_dt, event_dt,
+        SELECT quarter, qidx, source, primaryid, caseid, caseversion, fda_dt, init_fda_dt, event_dt,
                sex, age, age_cod, occp_cod, reporter_country, occr_country
         FROM read_parquet({_sql_list(_paths(data_dir, quarters, 'demo'))}, union_by_name=true)
     """)

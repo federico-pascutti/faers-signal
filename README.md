@@ -449,8 +449,8 @@ Plantilla comentada: [`ejemplos/estudio_trimestral.toml`](ejemplos/estudio_trime
 | `dedup_rule` | `none`, `fda`, `latest_primaryid` | `fda` |
 | `deleted_cases` | `range_end`, `all_downloaded`, `ignore` | `range_end` (`ignore` con `none`) |
 | `merge_laers_faers` | ¿el `CASE` de LAERS y el `CASEID` de FAERS son el mismo caso? | `false` |
-| `date_field` | `quarter`, `fda_dt`, `event_dt` | `quarter` |
-| `period` | `["2019-01-01", "2019-12-31"]`, solo con `fda_dt`/`event_dt` | los límites de `quarters` |
+| `date_field` | `quarter`, `fda_dt`, `init_fda_dt`, `event_dt` | `quarter` |
+| `period` | `["2019-01-01", "2019-12-31"]`, solo con `fda_dt`/`init_fda_dt`/`event_dt` | los límites de `quarters` |
 | `roles` | `PS`, `SS`, `C`, `I` (y `DN` desde 2024Q4) | obligatoria |
 | `event_pts` | lista de Preferred Terms de MedDRA | obligatoria |
 | `drug_names` | principios activos y/o marcas | obligatoria |
@@ -493,7 +493,15 @@ Lo que conviene saber de cada decisión:
 - **Rol exacto.** Cuenta la fila de DRUG que coincide en nombre, con *su*
   `ROLE_COD`: es justo lo que openFDA no permite (ver
   [El filtro de rol de openFDA falla en silencio](#el-filtro-de-rol-de-openfda-falla-en-silencio)).
-- **Fechas.** Con `date_field = "event_dt"` o `"fda_dt"`, las fechas
+- **Qué fecha define el período.** Se lee siempre de la versión que eligió
+  la deduplicación:
+  - `fda_dt`: cuándo recibió la FDA esa versión. Equivale a `receiptdate`
+    de openFDA cuando la versión elegida es la última que existe;
+  - `init_fda_dt`: cuándo recibió la FDA la primera versión del caso.
+    Equivale a `receivedate` de openFDA: en 150 casos de 2019 coincidieron
+    al día. LAERS no la tiene y allí cuenta como fecha faltante;
+  - `event_dt`: fecha del evento adverso.
+- **Fechas.** Con `date_field = "event_dt"`, `"fda_dt"` o `"init_fda_dt"`, las fechas
   parciales (`YYYYMM`, `YYYY`) se ubican en su primer día. Los casos sin
   fecha o con una fecha inválida se cuentan y se informan.
 - **Filtros.** Un valor faltante en un campo filtrado excluye la unidad, y

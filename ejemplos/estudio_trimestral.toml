@@ -7,8 +7,8 @@ quarters = ["2019Q1", "2019Q4"]          # archivos que se cargan
 dedup_rule = "fda"                       # none | fda | latest_primaryid
 # deleted_cases = "range_end"            # range_end | all_downloaded | ignore
 # merge_laers_faers = false              # ¿CASE de LAERS == CASEID de FAERS?
-date_field = "quarter"                   # quarter | fda_dt | event_dt
-# period = ["2019-01-01", "2019-12-31"]  # solo con fda_dt o event_dt
+date_field = "quarter"                   # quarter | fda_dt | init_fda_dt | event_dt
+# period = ["2019-01-01", "2019-12-31"]  # solo con fda_dt, init_fda_dt o event_dt
 
 roles = ["PS", "SS"]                     # PS, SS, C, I (y DN desde 2024Q4)
 event_pts = ["TUBERCULOSIS"]
