@@ -11,6 +11,7 @@ Cinco trimestres chicos que imitan las mañas de los archivos reales:
   2019Q1  carpeta ASCII/, PT en minúscula ("Eventx"), un drugname partido
           en dos líneas, lista Deleted/DELETE19Q1.txt.
   2019Q2  lista Deleted/DELETE19Q2.txt.
+  Los trimestres intermedios (2013Q1-2014Q2, 2014Q4-2018Q4) van vacíos.
 
 Casos con historia:
   - 1001: 3 versiones en 2012Q4, 2014Q3 y 2019Q1 (gana la v3).
@@ -107,7 +108,20 @@ CASES: dict[str, list[Case]] = {
     ],
 }
 DELETED = {"2019Q1": ["2002", "5001"], "2019Q2": ["2003"]}
-QUARTERS = list(CASES)
+
+
+def _all_quarters(start="2012Q3", end="2019Q2"):
+    y, q = int(start[:4]), int(start[-1])
+    out = []
+    while f"{y}Q{q}" <= end:
+        out.append(f"{y}Q{q}")
+        y, q = (y + 1, 1) if q == 4 else (y, q + 1)
+    return out
+
+
+# Los trimestres sin casos van igual (solo encabezados): un rango exige
+# todos los trimestres intermedios.
+QUARTERS = _all_quarters()
 
 LAERS_DEMO = ("ISR CASE I_F_COD FOLL_SEQ IMAGE EVENT_DT MFR_DT FDA_DT REPT_COD MFR_NUM MFR_SNDR AGE "
               "AGE_COD GNDR_COD E_SUB WT WT_COD REPT_DT OCCP_COD DEATH_DT TO_MFR CONFID REPORTER_COUNTRY").split()
@@ -139,7 +153,7 @@ def _demo_values(c: Case) -> dict[str, str]:
 
 
 def build_zip(quarter: str) -> bytes:
-    cases = CASES[quarter]
+    cases = CASES.get(quarter, [])
     files: dict[str, bytes] = {}
     yy = quarter[2:]
     if quarter == "2012Q3":
