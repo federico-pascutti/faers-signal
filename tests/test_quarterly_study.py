@@ -236,6 +236,12 @@ def test_filtros_con_faltantes_informados(quarterly_dir):
     country = run(quarterly_dir, filters={"country": ["US"]})
     assert step(country, "filter:country")["detail"]["missing"] == 3  # LAERS no tiene OCCR_COUNTRY
     assert cells(country) == (2, 1, 1, 3)
+    # LAERS: el nombre completo pasa a código; "European Union" no tiene equivalencia
+    by_rep = run(quarterly_dir, filters={"country": ["US"], "country_field": "reporter_country"})
+    det = step(by_rep, "filter:country")["detail"]
+    assert (det["missing"], det["out"]) == (0, 4)  # 1003 (GB), 2003 (FR), 1005 (JP), L5001 (EU)
+    assert by_rep.details["laers_country_map"]["unmapped"] == {"European Union": 1}
+    assert by_rep.details["laers_country_map"]["rows_mapped"] == 3
     rep = run(quarterly_dir, filters={"reporter": ["MD", "PH"]})
     # Quedan MD y PH: L5000, L3000, F1001, F3000, F1002, F2004, F4000, F2005
     assert cells(rep) == (3, 1, 2, 2)
@@ -269,3 +275,25 @@ def test_configuracion_invalida(bad, msg):
 def test_trimestres_faltantes_son_error_explicito(quarterly_dir):
     with pytest.raises(MissingDataError, match="quarterly-download"):
         run(quarterly_dir, quarters=["2011Q1", "2012Q3"])
+
+
+def test_tabla_de_paises_de_laers_versionada():
+    from faers_signal.quarterly.study import laers_country_map
+    names, meta = laers_country_map()
+    assert names["UNITED STATES"] == "US" and names["CROATIA (LOCAL NAME: HRVATSKA)"] == "HR"
+    assert "EUROPEAN UNION" not in names
+    assert meta["version"] == 1 and meta["names"] == 132 and len(meta["sha256"]) == 64
+    assert len(set(names.values())) == len(names)  # un código por nombre
+    assert all(len(c) == 2 and c.isalpha() for c in names.values())
+
+
+def test_pais_original_de_laers_se_conserva(quarterly_dir):
+    import duckdb
+    from faers_signal.quarterly.ingest import table_path
+    from faers_signal.quarterly.quarters import Quarter
+    raw = duckdb.connect().execute(
+        f"SELECT DISTINCT reporter_country FROM '{table_path(quarterly_dir, Quarter(2012, 3), 'demo')}' ORDER BY 1"
+    ).fetchall()
+    assert raw == [("European Union",), ("UNITED STATES",)]  # el Parquet no se toca
+    res = run(quarterly_dir)
+    assert res.details["laers_country_map"]["laers_demo_rows"] == 4

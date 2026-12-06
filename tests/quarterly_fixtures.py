@@ -63,7 +63,7 @@ CASES: dict[str, list[Case]] = {
            [("PS", DRUGA, None)], [X]),
         _c("5000002", "5000", None, "20120801", "20120601", "F", "50", "YR", "MD", "UNITED STATES", None,
            [("PS", DRUGA, None), ("C", DRUGC, None)], [X, Y]),
-        _c("5000003", "5001", None, "20120710", "20120615", "M", "600", "MON", "CN", "JAPAN", None,
+        _c("5000003", "5001", None, "20120710", "20120615", "M", "600", "MON", "CN", "European Union", None,
            [("PS", DRUGB, None)], [O]),
         _c("5000004", "3000", None, "20120720", "", "M", "40", "YR", "MD", "UNITED STATES", None,
            [("PS", DRUGB, None)], [X]),

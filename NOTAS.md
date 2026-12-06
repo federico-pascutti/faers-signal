@@ -1120,3 +1120,39 @@ Por qué no cierra, con el desglose de la búsqueda caso por caso
 El hallazgo original (150 contra 76 por `generic_name`, con el desglose
 75 / ~47 sin bloque `openfda` / ~28 actualizados después) queda arriba, en
 la sección "Test lento" de la tanda anterior.
+
+## 4. Países de LAERS: tabla de equivalencias a ISO 3166-1
+
+- **Tabla:** `src/faers_signal/data/laers_countries.toml`, versión 1. Tiene
+  132 nombres, sacados de los 133 valores distintos de `REPORTER_COUNTRY`
+  en `aers_ascii_2012q3.zip`. Antes de escribirla verifiqué que las claves
+  coincidan exactamente con esos nombres y que no haya códigos repetidos.
+- **Sin equivalencia, a propósito:** "European Union" (1 reporte). EU no es
+  un código asignado de ISO 3166-1. Casos dudosos que resolví:
+  - "CROATIA (local name: Hrvatska)" -> HR;
+  - "SLOVAKIA (Slovak Republic)" -> SK;
+  - "SWAZILAND" -> SZ (hoy Eswatini, mismo código);
+  - "MACEDONIA, THE FORMER YUGOSLAV REPUBLIC OF" -> MK;
+  - "PALESTINIAN TERRITORY, OCCUPIED" -> PS;
+  - "TAIWAN, PROVINCE OF CHINA" -> TW;
+  - "CURACAO" -> CW.
+- **Dónde se aplica:** al calcular (paso 1b de `compute_counts`), no al
+  ingerir.
+  - El Parquet conserva el valor original y no hace falta reingerir si la
+    tabla cambia.
+  - En la tabla de trabajo, el original queda en
+    `reporter_country_original`.
+  - El sha256 de la tabla va en `code.laers_country_map_sha256` de cada
+    registro.
+- **Nombres sin equivalencia:** conservan el nombre, así que un filtro por
+  código los cuenta como "fuera" y no como "faltante". Se informan en
+  `details.laers_country_map.unmapped` con su conteo de filas de DEMO
+  (antes de deduplicar).
+- **Sobre el dato real de 2012Q3:** 136.203 filas de LAERS. 135.858 se
+  convirtieron, 344 vienen sin país y 1 queda sin equivalencia.
+- **Límite:** solo vi los nombres de 2012Q3. Otros trimestres de LAERS
+  (2004–2012) pueden traer nombres nuevos: aparecerán en `unmapped` y habrá
+  que sumarlos a la tabla, subiendo la versión.
+- **Fixtures:** el caso sintético L5001 pasó de "JAPAN" a "European Union",
+  para cubrir un nombre sin equivalencia. No cambió ningún conteo de los
+  tests existentes. Se sumaron 2 tests.

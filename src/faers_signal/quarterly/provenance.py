@@ -53,7 +53,10 @@ def code_version() -> dict:
     from .. import __version__
     from .ingest import PARSER_VERSION
 
+    from .study import laers_country_map
+
     info = {"faers_signal": __version__, "parser_version": PARSER_VERSION,
+            "laers_country_map_sha256": laers_country_map()[1]["sha256"],
             "duckdb": duckdb.__version__, "python": platform.python_version(),
             "git_commit": None, "git_dirty": None}
     here = Path(__file__).resolve().parent
