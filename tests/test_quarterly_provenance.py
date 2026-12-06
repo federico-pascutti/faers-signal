@@ -7,7 +7,7 @@ import pytest
 from quarterly_fixtures import QUARTERS, build_data_dir, build_zip
 
 from faers_signal.quarterly.download import RAW, load_manifest, save_manifest, sha256_file
-from faers_signal.quarterly.ingest import ingest_quarter
+from faers_signal.quarterly.ingest import PARSER_VERSION, ingest_quarter
 from faers_signal.quarterly.provenance import ReplayError, data_fingerprint, load_run, replay, write_run
 from faers_signal.quarterly.quarters import Quarter
 from faers_signal.quarterly.study import StudyConfig, compute_table
@@ -25,7 +25,7 @@ def test_registro_completo(quarterly_dir):
     assert quarters[0] == "2012Q3" and quarters[-1] == "2019Q1" and len(quarters) == 27
     assert all(len(i["zip_sha256"]) == 64 for i in rec["data"]["inputs"])
     assert rec["data"]["data_sha256"] == data_fingerprint(res.inputs)
-    assert rec["code"]["parser_version"] == 1
+    assert rec["code"]["parser_version"] == PARSER_VERSION
     json.dumps(rec)  # serializable
 
 
