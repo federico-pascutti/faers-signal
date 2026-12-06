@@ -1339,3 +1339,23 @@ período?
 
 - Datos: 2020Q1–Q2 quedan en el directorio de datos, fuera del repo, junto
   a 2019.
+
+## 2. Advertencia del README: desglose final, que suma 150
+
+Recalculé el desglose de los 150 casos (fecha de la versión más reciente:
+`receiptdate` contra `fda_dt`) con categorías excluyentes, en este orden:
+
+| Categoría | Casos |
+|---|--:|
+| `receiptdate` 2019 + TB + `generic_name` infliximab (los cuenta openFDA) | 75 |
+| `receiptdate` 2019 + TB + `activesubstancename` infliximab, sin `generic_name` | 42 |
+| `receiptdate` posterior a 2019 (5 de ellos, además, sin `generic_name`) | 33 |
+| **Total** | **150** |
+
+- El total de openFDA es 76. El caso que no está entre los 150 es
+  **15976328**, que figura en una lista de eliminados de 2019.
+- La advertencia anterior decía "~47" y "~28". Esas cifras venían de una
+  consulta que clasificaba primero por armonización y no excluía bien las
+  categorías (y tenía 2 resultados ajenos a los 150). Ahora la advertencia
+  aclara qué campo de fecha usa cada comparación y cita la comparación
+  equivalente: 135 contra 137.
