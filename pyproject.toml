@@ -13,6 +13,7 @@ authors = [{ name = "Federico Pascutti" }]
 dependencies = [
     "requests>=2.31",
     "scipy>=1.11",
+    "duckdb>=1.1",
 ]
 
 [project.optional-dependencies]
@@ -29,7 +30,8 @@ faers_signal = ["data/*.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra"
+addopts = "-ra -m 'not slow'"
 markers = [
     "known_truth: recuperación de señales establecidas en la literatura (contra fixtures de openFDA)",
+    "slow: lento y con red o datos reales; fuera de CI (correr con: pytest -m slow --run-slow)",
 ]
