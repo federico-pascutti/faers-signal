@@ -1189,3 +1189,33 @@ Las dos fuentes usaban la fecha de la versión más reciente, no
 `receivedate`. Por eso la explicación anterior ("openFDA solo tiene la
 última versión y su `receiptdate` cae después de 2019") era coherente con
 lo que el test filtraba. El punto 2 lo verifica caso por caso.
+
+## 2. Los casos que faltaban en openFDA: revisión caso por caso
+
+Para cada uno de los 150 casos de ASCII bajé de openFDA (por
+`safetyreportid`) el `receivedate`, el `receiptdate`, la versión, si alguna
+droga tiene `activesubstancename` con INFLIXIMAB y si figura TUBERCULOSIS.
+Del lado de ASCII tomé `init_fda_dt` y `fda_dt` de la versión elegida.
+
+- **openFDA cuenta, de esos 150, 117 casos** (receiptdate 2019 +
+  infliximab + TB). Su total es 118: cuenta un caso más que no está entre
+  los 150 de ASCII. Por eso los casos que faltan son **33**, no 32 (que es
+  la diferencia neta 150 − 118).
+- **Los 33 tienen el `receiptdate` después de 2019:** 16 en 2020, 8 en
+  2021, 5 en 2022, 3 en 2023 y 1 en 2024. Es decir, se actualizaron después
+  de 2019. Uno de ellos, además, ya no tiene TUBERCULOSIS en su última
+  versión.
+- **Primera versión:** 29 de los 33 se recibieron por primera vez en 2019.
+  Los otros 4, antes: 2010, 2017 (2) y 2018. Están en los archivos de 2019
+  por una actualización de ese año, y después volvieron a actualizarse.
+- **`init_fda_dt` = `receivedate`:** coinciden exactamente (YYYYMMDD) en
+  los 150 casos. Es la confirmación empírica de que son el mismo campo.
+
+**Conclusión:** como el test filtraba por `receiptdate`, la explicación de
+NOTAS ("se actualizaron después de 2019 y openFDA solo tiene la última
+versión") es correcta. Solo corrijo el número: 33 casos, no 32 ni ~28. El
+conteo de ~28 de la primera tanda salía de la búsqueda por `generic_name`.
+
+Con `receivedate` contra `init_fda_dt` (punto 4) esos 29 casos de primera
+versión en 2019 deberían volver a coincidir. Los 4 con primera versión
+anterior a 2019 salen de los dos lados.
