@@ -10,7 +10,7 @@ Cinco trimestres chicos que imitan las mañas de los archivos reales:
           fila de REAC con columnas de más (tiene que rechazarse).
   2019Q1  carpeta ASCII/, PT en minúscula ("Eventx"), un drugname partido
           en dos líneas, lista Deleted/DELETE19Q1.txt.
-  2019Q2  lista Deleted/DELETE19Q2.txt.
+  2019Q2  lista deleted/ADR19Q2DeletedCases.txt (nombre real de 2019).
   Los trimestres intermedios (2013Q1-2014Q2, 2014Q4-2018Q4) van vacíos.
 
 Casos con historia:
@@ -193,7 +193,12 @@ def build_zip(quarter: str) -> bytes:
     files[names["drug"]] = drug_bytes
     files[names["reac"]] = ("\n".join(reac) + "\n").encode(enc)
     if quarter in DELETED:
-        files[f"Deleted/DELETE{yy}.txt"] = (" \n" + "\n".join(DELETED[quarter]) + "\n").encode()
+        # Los dos estilos de nombre reales: deleted/ADR19Q2DeletedCases.txt (2019)
+        # y Deleted/DELETE26Q3.txt (2026), con CRLF o con una línea en blanco inicial
+        if quarter == "2019Q2":
+            files[f"deleted/ADR{yy}DeletedCases.txt"] = ("\r\n".join(DELETED[quarter]) + "\r\n").encode()
+        else:
+            files[f"Deleted/DELETE{yy}.txt"] = (" \n" + "\n".join(DELETED[quarter]) + "\n").encode()
     files["ASC_NTS.pdf"] = b"%PDF sintetico"
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:

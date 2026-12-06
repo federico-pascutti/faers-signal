@@ -147,6 +147,29 @@ def test_2019q1_fila_partida_y_lista_de_eliminados(quarterly_dir):
     assert deleted == [("2002",), ("5001",)]
 
 
+def test_listas_de_eliminados_con_los_nombres_reales():
+    names = ["ascii/DEMO19Q1.txt", "ascii/DRUG19Q1.txt", "ascii/REAC19Q1.txt",
+             "deleted/ADR19Q1DeletedCases.txt", "deleted/AllDeletedCases.txt", "ascii/STAT19Q1.txt"]
+    _, deleted, warnings = find_members(names, Quarter(2019, 1))
+    assert deleted == ["deleted/ADR19Q1DeletedCases.txt", "deleted/AllDeletedCases.txt"]
+    assert warnings == []
+    _, deleted, _ = find_members(["Deleted/DELETE26Q3.txt", "ASCII/DEMO26Q3.txt", "ASCII/DRUG26Q3.txt",
+                                  "ASCII/REAC26Q3.txt"], Quarter(2026, 3))
+    assert deleted == ["Deleted/DELETE26Q3.txt"]
+
+
+def test_txt_no_reconocido_se_avisa():
+    _, _, warnings = find_members(["DEMO19Q1.txt", "DRUG19Q1.txt", "REAC19Q1.txt", "otros/NUEVO19Q1.txt"],
+                                  Quarter(2019, 1))
+    assert warnings == ["otros/NUEVO19Q1.txt: archivo .txt no reconocido (no se lee)"]
+
+
+def test_2019q2_lista_con_nombre_de_2019(quarterly_dir):
+    rep = load_report(quarterly_dir, Quarter(2019, 2))
+    assert rep["deleted"]["files"][0]["member"] == "deleted/ADR19Q2DeletedCases.txt"
+    assert rep["deleted"]["caseids"] == 1
+
+
 def test_ingesta_idempotente(quarterly_dir):
     before = load_report(quarterly_dir, Quarter(2019, 2))
     again = ingest_quarter(quarterly_dir, Quarter(2019, 2))

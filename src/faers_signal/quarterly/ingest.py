@@ -41,7 +41,7 @@ from .quarters import Quarter
 
 # Subir este número cuando cambie cómo se leen los archivos: invalida los
 # Parquet ya generados (y cambia el hash de datos de los cálculos).
-PARSER_VERSION = 1
+PARSER_VERSION = 2  # 2: listas de eliminados con cualquier nombre dentro de deleted/
 
 PARQUET = "parquet"
 REPORT = "ingest.json"
@@ -49,7 +49,14 @@ MAX_SAMPLES = 5
 SAMPLE_CHARS = 300
 
 _TABLE_RE = re.compile(r"(?:^|/)(demo|drug|reac|outc|rpsr|ther|indi)(\d{2})q([1-4])[^/]*\.txt$", re.I)
-_DELETED_RE = re.compile(r"(?:^|/)dele[a-z]*(\d{2})q([1-4])[^/]*\.txt$", re.I)
+# Listas de casos eliminados (desde 2019Q1). Los nombres reales varían:
+# deleted/ADR19Q1DeletedCases.txt, deleted/AllDeletedCases.txt (acumulativa,
+# solo en 2019Q1), Deleted/DELETE26Q3.txt. Cualquier .txt dentro de una
+# carpeta deleted/ o con "delete" en el nombre es una lista.
+_DELETED_RE = re.compile(r"(?:^|/)deleted?/[^/]+\.txt$|delete[^/]*\.txt$", re.I)
+_YYQQ_RE = re.compile(r"(\d{2})q([1-4])", re.I)
+# Archivos informativos conocidos que no son datos
+_INFO_RE = re.compile(r"(?:^|/)(stat|size)\d{2}q[1-4][^/]*\.txt$", re.I)
 
 
 class IngestError(RuntimeError):
@@ -187,8 +194,12 @@ def iter_records(lines: Iterable[bytes], stats: TableStats) -> Iterator[list[str
 # Zip -> Parquet
 # --------------------------------------------------------------------------
 
-def find_members(names: Iterable[str], q: Quarter) -> tuple[dict[str, str], str | None, list[str]]:
-    """Archivos de datos del zip por tabla, archivo de eliminados y avisos."""
+def find_members(names: Iterable[str], q: Quarter) -> tuple[dict[str, str], list[str], list[str]]:
+    """Archivos de datos del zip por tabla, listas de eliminados y avisos.
+
+    Un .txt que no es tabla, lista de eliminados ni archivo informativo
+    conocido (STAT, SIZE) se informa como aviso: nunca se ignora en silencio.
+    """
     tables: dict[str, list[str]] = {}
     deleted: list[str] = []
     warnings = []
@@ -196,22 +207,23 @@ def find_members(names: Iterable[str], q: Quarter) -> tuple[dict[str, str], str 
         if m := _TABLE_RE.search(name):
             tables.setdefault(m.group(1).lower(), []).append(name)
             yy = f"{m.group(2)}Q{m.group(3)}"
-        elif m := _DELETED_RE.search(name):
+        elif _DELETED_RE.search(name):
             deleted.append(name)
-            yy = f"{m.group(1)}Q{m.group(2)}"
+            m = _YYQQ_RE.search(name.rsplit("/", 1)[-1])
+            yy = f"{m.group(1)}Q{m.group(2)}" if m else None
         else:
+            if name.lower().endswith(".txt") and not _INFO_RE.search(name):
+                warnings.append(f"{name}: archivo .txt no reconocido (no se lee)")
             continue
-        if yy.upper() != q.yyqq:
+        if yy is not None and yy.upper() != q.yyqq:
             warnings.append(f"{name}: el nombre dice {yy.upper()}, el zip es de {q}")
     for table, found in tables.items():
         if len(found) > 1:
             raise IngestError(f"{q}: más de un archivo para {table.upper()}: {found}")
-    if len(deleted) > 1:
-        raise IngestError(f"{q}: más de un archivo de casos eliminados: {deleted}")
     missing = [t for t in REQUIRED if t not in tables]
     if missing:
         raise IngestError(f"{q}: el zip no tiene {', '.join(t.upper() for t in missing)}")
-    return {t: f[0] for t, f in tables.items()}, (deleted[0] if deleted else None), warnings
+    return {t: f[0] for t, f in tables.items()}, sorted(deleted), warnings
 
 
 def _sql_str(s: str) -> str:
@@ -247,27 +259,33 @@ def _write_table(con, zf: zipfile.ZipFile, member: str, table: str, q: Quarter, 
     return stats
 
 
-def _write_deleted(con, zf: zipfile.ZipFile, member: str, q: Quarter, out: Path) -> dict:
-    ids, bad = [], []
-    with zf.open(member) as fh:
-        for raw in fh:
-            text = raw.decode("latin-1").strip()
-            if not text:
-                continue
-            if text.isdigit():
-                ids.append(text)
-            else:
-                bad.append(text[:SAMPLE_CHARS])
+def _write_deleted(con, zf: zipfile.ZipFile, members: list[str], q: Quarter, out: Path) -> dict:
+    """Todas las listas de eliminados del zip en un Parquet (quarter, list, caseid)."""
     tmp = out.with_suffix(".csv.tmp")
-    tmp.write_text("caseid\n" + "".join(f"{i}\n" for i in ids), encoding="utf-8")
+    files, all_ids = [], set()
+    with tmp.open("w", encoding="utf-8") as dst:
+        dst.write("list,caseid\n")
+        for member in members:
+            ids, bad = [], []
+            with zf.open(member) as fh:
+                for raw in fh:
+                    text = raw.decode("latin-1").strip()
+                    if not text:
+                        continue
+                    (ids.append(text) if text.isdigit() else bad.append(text[:SAMPLE_CHARS]))
+            base = member.rsplit("/", 1)[-1]
+            dst.writelines(f"{base},{i}\n" for i in ids)
+            all_ids.update(ids)
+            files.append({"member": member, "caseids": len(ids), "distinct": len(set(ids)),
+                          "unparsed_lines": len(bad), "unparsed_samples": bad[:MAX_SAMPLES]})
     con.execute(
-        f"COPY (SELECT {_sql_str(str(q))} AS quarter, {q.index} AS qidx, caseid "
-        f"FROM read_csv({_sql_str(str(tmp))}, header=true, auto_detect=false, columns={{'caseid': 'VARCHAR'}})) "
-        f"TO {_sql_str(str(out))} (FORMAT parquet)"
+        f"COPY (SELECT {_sql_str(str(q))} AS quarter, {q.index} AS qidx, list, caseid "
+        f"FROM read_csv({_sql_str(str(tmp))}, header=true, auto_detect=false, "
+        f"columns={{'list': 'VARCHAR', 'caseid': 'VARCHAR'}})) TO {_sql_str(str(out))} (FORMAT parquet)"
     )
     tmp.unlink()
-    return {"member": member, "caseids": len(ids), "distinct": len(set(ids)),
-            "unparsed_lines": len(bad), "unparsed_samples": bad[:MAX_SAMPLES]}
+    return {"files": files, "caseids": sum(f["caseids"] for f in files), "distinct": len(all_ids),
+            "unparsed_lines": sum(f["unparsed_lines"] for f in files)}
 
 
 def zip_for_quarter(data_dir: Path, q: Quarter) -> tuple[Path, str]:
@@ -305,7 +323,7 @@ def ingest_quarter(data_dir: Path, q: Quarter, force: bool = False,
 
     con = duckdb.connect()
     with zipfile.ZipFile(zip_path) as zf:
-        members, deleted_member, warnings = find_members(zf.namelist(), q)
+        members, deleted_members, warnings = find_members(zf.namelist(), q)
         tables = {}
         for table in TABLES:
             if table in members:
@@ -315,8 +333,10 @@ def ingest_quarter(data_dir: Path, q: Quarter, force: bool = False,
                     warnings.append(f"{table}: columnas no previstas (se conservan): {stats.unknown_columns}")
                 if stats.rejected:
                     warnings.append(f"{table}: {stats.rejected} filas rechazadas (ver rejected_samples)")
-        deleted = (_write_deleted(con, zf, deleted_member, q, out_dir / "deleted.parquet")
-                   if deleted_member else None)
+        deleted = (_write_deleted(con, zf, deleted_members, q, out_dir / "deleted.parquet")
+                   if deleted_members else None)
+        if deleted and deleted["unparsed_lines"]:
+            warnings.append(f"eliminados: {deleted['unparsed_lines']} líneas que no son un CASEID")
     con.close()
 
     report = {
