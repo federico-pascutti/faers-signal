@@ -51,11 +51,13 @@ Evento (`event_pts`)
 
 from __future__ import annotations
 
+import hashlib
 import math
 import re
 import tomllib
 from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import date
+from importlib.resources import files
 from pathlib import Path
 
 from ..signals import SignalResult, analyze
@@ -72,6 +74,22 @@ EXCLUDED_ROLE_CASES = ("comparator", "exclude")
 COUNTRY_FIELDS = ("occr_country", "reporter_country")
 # Años por unidad de AGE_COD (ASC_NTS, sección D)
 AGE_FACTORS = {"YR": 1.0, "DEC": 10.0, "MON": 1 / 12, "WK": 7 / 365.25, "DY": 1 / 365.25, "HR": 1 / 8766}
+
+
+LAERS_COUNTRY_MAP = "data/laers_countries.toml"
+
+
+def laers_country_map() -> tuple[dict[str, str], dict]:
+    """Tabla versionada nombre de país de LAERS -> código ISO 3166-1 alfa-2.
+
+    Devuelve el diccionario (claves en mayúsculas, sin espacios al borde) y
+    sus metadatos: archivo, versión y sha256 de los bytes.
+    """
+    raw = files("faers_signal").joinpath(LAERS_COUNTRY_MAP).read_bytes()
+    data = tomllib.loads(raw.decode("utf-8"))
+    names = {k.strip().upper(): v.strip().upper() for k, v in data["names"].items()}
+    return names, {"table": f"faers_signal/{LAERS_COUNTRY_MAP}", "version": data["version"],
+                   "sha256": hashlib.sha256(raw).hexdigest(), "names": len(names)}
 
 
 class StudyConfigError(ValueError):
@@ -382,6 +400,34 @@ def compute_counts(data_dir: str | Path, cfg: StudyConfig) -> StudyResult:
         FROM read_parquet({_sql_list(_paths(data_dir, quarters, 'demo'))}, union_by_name=true)
     """)
     rows_in = _count(con, "SELECT count(*) FROM demo")
+
+    # 1b. País del notificador de LAERS: nombre completo -> código ISO. El
+    # valor original queda en reporter_country_original; los nombres sin
+    # equivalencia conservan el nombre (un filtro por código los deja afuera)
+    # y se informan.
+    con.execute("ALTER TABLE demo ADD COLUMN reporter_country_original VARCHAR")
+    con.execute("UPDATE demo SET reporter_country_original = reporter_country")
+    laers_rows = _count(con, "SELECT count(*) FROM demo WHERE source = 'laers'")
+    if laers_rows:
+        cmap, cmeta = laers_country_map()
+        con.execute("CREATE TEMP TABLE country_map (name VARCHAR, code VARCHAR)")
+        con.executemany("INSERT INTO country_map VALUES (?, ?)", sorted(cmap.items()))
+        con.execute("""
+            UPDATE demo SET reporter_country = m.code FROM country_map m
+            WHERE demo.source = 'laers' AND upper(trim(demo.reporter_country_original)) = m.name
+        """)
+        has_name = "source = 'laers' AND NULLIF(trim(reporter_country_original), '') IS NOT NULL"
+        unmapped = con.execute(f"""
+            SELECT trim(reporter_country_original), count(*) FROM demo
+            WHERE {has_name} AND upper(trim(reporter_country_original)) NOT IN (SELECT name FROM country_map)
+            GROUP BY 1 ORDER BY 2 DESC, 1
+        """).fetchall()
+        with_name = _count(con, f"SELECT count(*) FROM demo WHERE {has_name}")
+        details["laers_country_map"] = {
+            **cmeta, "laers_demo_rows": laers_rows, "rows_without_country": laers_rows - with_name,
+            "rows_mapped": with_name - sum(c for _, c in unmapped),
+            "unmapped": {name: c for name, c in unmapped},
+        }
     flow.append({"step": "demo", "units": rows_in, "excluded": 0,
                  "detail": {"quarters": [str(q) for q in quarters]}})
 

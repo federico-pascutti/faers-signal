@@ -497,9 +497,18 @@ Lo que conviene saber de cada decisión:
   parciales (`YYYYMM`, `YYYY`) se ubican en su primer día. Los casos sin
   fecha o con una fecha inválida se cuentan y se informan.
 - **Filtros.** Un valor faltante en un campo filtrado excluye la unidad, y
-  se informa cuántas fueron. Ojo con `country`: LAERS no tiene
-  `OCCR_COUNTRY`, y su `REPORTER_COUNTRY` trae nombres completos
-  (`UNITED STATES`) en lugar de códigos (`US`).
+  se informa cuántas fueron. Con `country`, dos cosas de LAERS:
+  - no tiene `OCCR_COUNTRY`: con ese campo, todos sus casos cuentan como
+    faltantes;
+  - su `REPORTER_COUNTRY` trae nombres completos (`UNITED STATES`). Al
+    calcular, se convierten a códigos ISO 3166-1 (`US`) con una tabla
+    versionada en el repo,
+    [`src/faers_signal/data/laers_countries.toml`](src/faers_signal/data/laers_countries.toml).
+    El Parquet no se toca y el valor original queda en
+    `reporter_country_original`. Los nombres sin equivalencia (en 2012Q3,
+    solo `European Union`) conservan el nombre y se informan en
+    `details.laers_country_map.unmapped`. El sha256 de la tabla queda en el
+    registro de cada cálculo.
 
 ### Trazabilidad
 
