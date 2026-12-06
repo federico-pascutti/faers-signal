@@ -456,8 +456,13 @@ Lo que conviene saber de cada decisión:
   bajadas el cálculo lo dice. Son `CASEID` de FAERS: no se aplican a casos
   de LAERS, salvo con `merge_laers_faers`.
 - **LAERS y FAERS.** La documentación de la FDA no dice que un caso de
-  LAERS conserve su número en FAERS (ver NOTAS.md): por eso
-  `merge_laers_faers` es opcional y está apagado.
+  LAERS conserve su número en FAERS: por eso `merge_laers_faers` es
+  opcional y está apagado. Hay evidencia empírica a favor, pero no es
+  documentación: 13.021 `CASE` de LAERS 2012Q3 reaparecen como `CASEID` en
+  FAERS 2012Q4, con la misma edad, el mismo sexo y la misma fecha de evento
+  en las muestras revisadas. Las numeraciones se superponen igual: 4.732
+  ISR de 2012Q3 también coinciden con algún `CASEID` de 2012Q4. Detalle en
+  NOTAS.md.
 - **Droga.** Se compara el nombre normalizado (mayúsculas, espacios
   colapsados, sin punto final). Se usa `PROD_AI` cuando existe y `DRUGNAME`
   si no. **`PROD_AI` no existe antes de 2014Q3**, así que en esos
