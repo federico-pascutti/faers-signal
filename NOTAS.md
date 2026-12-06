@@ -1156,3 +1156,17 @@ la sección "Test lento" de la tanda anterior.
 - **Fixtures:** el caso sintético L5001 pasó de "JAPAN" a "European Union",
   para cubrir un nombre sin equivalencia. No cambió ningún conteo de los
   tests existentes. Se sumaron 2 tests.
+
+## 5. Deduplicación demográfica: no se implementa por ahora
+
+Decisión del usuario. Las reglas siguen siendo `none`, `fda` y
+`latest_primaryid`. Si se retoma, hace falta un paper de referencia que fije
+los campos (fecha de evento, sexo, edad, país, drogas, PT) y el criterio de
+coincidencia. `DEDUP_RULES` en `quarterly/dedup.py` admite agregar la regla
+sin cambiar el resto.
+
+## Estado al cerrar las respuestas
+
+- pytest: 261 pasados y 1 deseleccionado (el lento). Son 2 tests nuevos,
+  los de la tabla de países.
+- El test lento sigue fallando: a = 150 contra 118. Ver el punto 2.
