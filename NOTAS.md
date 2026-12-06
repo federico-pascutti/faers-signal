@@ -1056,3 +1056,21 @@ o lo preguntamos a la FDA?
   zips 2019Q1–Q4 (~250 MB), sus Parquet y la caché de openFDA del test
   lento. En el scratchpad de la sesión quedaron, para borrar, los zips de
   2012Q3, 2012Q4 y 2026Q3 que usé para ver la estructura.
+
+---
+
+# Respuestas a las preguntas de la tanda de archivos trimestrales (2026-12-06)
+
+## 1. Fusión LAERS/FAERS: queda apagada por defecto
+
+Decisión del usuario: `merge_laers_faers = false` por defecto. La evidencia
+empírica queda documentada en tres lugares: el docstring de
+`quarterly/dedup.py`, la tabla de opciones del README y la sección "LAERS/FAERS" de
+arriba.
+
+- **A favor:** 13.021 `CASE` de 2012Q3 reaparecen como `caseid` en 2012Q4.
+  En las muestras coinciden la edad, el sexo y la fecha de evento, y el
+  `init_fda_dt` es anterior a 2012.
+- **En contra de darlo por sentado:** 4.732 ISR de 2012Q3 también coinciden
+  con algún `caseid` de 2012Q4.
+- No hay documentación de la FDA que lo confirme.

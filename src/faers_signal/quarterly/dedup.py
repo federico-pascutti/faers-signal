@@ -34,7 +34,13 @@ LAERS y FAERS: ¿el mismo número es el mismo caso?
     LAERS al campo CASEID de FAERS, y la FAQ 7 dice que los datos de LAERS
     se transfirieron a FAERS. Pero en ningún documento se afirma que un caso
     de LAERS conserve su número como CASEID en FAERS (ver NOTAS.md). Por
-    eso es una opción, `merge_laers_faers`, apagada por defecto:
+    eso es una opción, `merge_laers_faers`, apagada por defecto.
+
+    Evidencia empírica a favor (no documental), en los zips de 2012Q3 y
+    2012Q4: 13.021 CASE de LAERS reaparecen como CASEID en 2012Q4, y en las
+    muestras revisadas coinciden edad, sexo y fecha de evento. En contra de
+    darlo por sentado: 4.732 ISR de 2012Q3 también coinciden con algún
+    CASEID de 2012Q4, así que las dos numeraciones se superponen.
 
       False  CASE de LAERS y CASEID de FAERS son espacios de números
              distintos: el caso 3000 de LAERS y el 3000 de FAERS son dos
