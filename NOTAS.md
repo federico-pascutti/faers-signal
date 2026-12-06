@@ -1170,3 +1170,22 @@ sin cambiar el resto.
 - pytest: 261 pasados y 1 deseleccionado (el lento). Son 2 tests nuevos,
   los de la tabla de países.
 - El test lento sigue fallando: a = 150 contra 118. Ver el punto 2.
+
+---
+
+# Test lento: pasar a la fecha de la primera versión (2026-12-06)
+
+## 1. Qué campo de fecha usaba el test
+
+Lo verifiqué en `tests/test_quarterly_vs_openfda.py` (commit 31d8819):
+
+- **openFDA:** `PERIOD = "receiptdate:[20190101 TO 20191231]"`. Según
+  open.fda.gov/fields/drugevent.yaml, `receiptdate` es la fecha de la
+  información MÁS RECIENTE.
+- **ASCII:** `date_field = "fda_dt"`, es decir, el FDA_DT de la versión que
+  elige la regla FDA dentro de 2019Q1–Q4.
+
+Las dos fuentes usaban la fecha de la versión más reciente, no
+`receivedate`. Por eso la explicación anterior ("openFDA solo tiene la
+última versión y su `receiptdate` cae después de 2019") era coherente con
+lo que el test filtraba. El punto 2 lo verifica caso por caso.
