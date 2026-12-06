@@ -559,19 +559,23 @@ def compute_counts(data_dir: str | Path, cfg: StudyConfig) -> StudyResult:
 def compute_table(data_dir: str | Path, cfg: StudyConfig) -> StudyResult:
     """compute_counts + Table2x2 + las métricas del repo (PRR, ROR, χ², IC).
 
+    Adjunta en `provenance` el registro de trazabilidad (provenance.py).
     Si la tabla no permite calcular las métricas (por ejemplo b = 0), el
     resultado trae igual los conteos y el motivo en `table_error`.
     """
+    from .provenance import build_record
+
     res = compute_counts(data_dir, cfg)
     cfg = res.config
     try:
         res.table = Table2x2(res.a, res.b, res.c, res.d)
     except InvalidTableError as exc:
         res.table_error = str(exc)
-        return res
-    label = cfg.label or "+".join(cfg.drug_names)
-    res.signal = analyze(res.table, drug=label, event="+".join(cfg.event_pts),
-                         drug_role="+".join(cfg.roles), event_terms=cfg.event_pts)
+    else:
+        label = cfg.label or "+".join(cfg.drug_names)
+        res.signal = analyze(res.table, drug=label, event="+".join(cfg.event_pts),
+                             drug_role="+".join(cfg.roles), event_terms=cfg.event_pts)
+    res.provenance = build_record(res)
     return res
 
 
