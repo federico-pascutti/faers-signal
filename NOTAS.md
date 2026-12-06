@@ -1274,3 +1274,68 @@ hipótesis de los extractos tardíos?
 
 - pytest: 262 pasados, 1 deseleccionado (el lento).
 - `pytest -m slow --run-slow`: 1 pasado.
+
+---
+
+# Verificación de los dos casos recibidos en octubre de 2019 (2026-12-06)
+
+## 1. Bajé 2020Q1–Q2: la hipótesis se confirma, con una precisión
+
+`faers_ascii_2020Q1.zip` y `faers_ascii_2020Q2.zip` se ingirieron sin
+filas rechazadas.
+
+| CASEID | Primera versión recibida (`init_fda_dt`) | Primer extracto donde aparece | Versiones en los extractos |
+|---|---|---|---|
+| 16872340 | 2019-10-01 | 2020Q1 | v3 (FDA_DT 2020-01-06) |
+| 16939086 | 2019-10-20 | 2020Q1 | v14 (2020-03-30), y v17 (2020-06-05) en 2020Q2 |
+
+- **Ninguna versión de estos casos está en un archivo de 2019.** Las
+  versiones 1–2 del primero y 1–13 del segundo no salieron en ningún
+  extracto.
+- **Las versiones de 2020 ya traen lo que cuenta openFDA:** infliximab como
+  PS y SS (INFLIXIMAB e INFLIXIMAB-DYYB, respectivamente) y el PT
+  Tuberculosis.
+- **No están en ninguna lista de eliminados** de 2019 ni de 2020Q1–Q2.
+
+**Precisión sobre la hipótesis:** no es que "su primera versión entró a un
+extracto de 2020". La primera versión no entró nunca. El caso se publicó
+por primera vez en 2020Q1, con una versión posterior.
+
+**Lo que dice la FDA.** `FAQs.pdf` del zip 2020Q1 (fechado 2020-04-29),
+FAQ 2:
+
+- "It is possible that a case being updated during a specific quarter to
+  add a subsequent version to the Case will not appear in the QDE output
+  for that particular quarter if it is not yet completed when the QDE
+  output files are prepared. This case will appear in a subsequent output,
+  most likely the following quarter."
+- "Another scenario may occur where a version 2 of a case may result in
+  not receiving a version 1 of the case. This would occur if version 1 is
+  both received and updated within a quarter. In that case, only the
+  latest, most current, version 2 will appear in the QDE extract."
+- "In exceptional circumstances, cases may not show up in the extract in
+  which they are expected. [...] In this situation the cases will show up
+  in the next QDE extract."
+
+Los dos casos encajan: se recibieron en 2019Q4, se estaban actualizando al
+preparar ese extracto y salieron en el siguiente (2020Q1), solo con la
+versión más reciente.
+
+**La misma FAQ confirma la equivalencia de fechas que usa el test:** "users
+can search for when the initial version of a case was received by FDA by
+using the <receivedate> XML tag or the INIT_FDA_DATE ASCII field. The
+<receiptdate> XML tag or the FDA_RCVD_DATE field in ASCII contains the FDA
+received date of the individual Case."
+
+**Consecuencia para estudios por fecha de primera recepción:** un período
+que termina en un trimestre T necesita cargar también el extracto T+1, o se
+pierden los casos recibidos en T que la FDA publicó tarde. El test lento no
+lo hace (carga solo 2019Q1–Q4) y lo dejo así: ±15 % lo absorbe y el pedido
+era el mismo año de los dos lados.
+
+**Pregunta abierta:** ¿agregamos un aviso cuando `date_field =
+"init_fda_dt"` y el rango cargado termina en el último trimestre del
+período?
+
+- Datos: 2020Q1–Q2 quedan en el directorio de datos, fuera del repo, junto
+  a 2019.
