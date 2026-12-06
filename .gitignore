@@ -21,3 +21,12 @@ openfda_key*
 # Puntos de control de recorridas a medio hacer (conteos parciales)
 partial-*.json
 *.tmp
+
+# Archivos trimestrales de FAERS (varios GB): viven FUERA del repo, en
+# FAERS_DATA_DIR (default ~/.local/share/faers-signal/quarterly). Por si
+# alguien los baja acá igual, nunca se versionan.
+faers-data/
+quarterly-data/
+faers_ascii_*.zip
+aers_ascii_*.zip
+*.parquet
