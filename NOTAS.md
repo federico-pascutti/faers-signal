@@ -1233,3 +1233,44 @@ anterior a 2019 salen de los dos lados.
   de 2019Q1) entra con `init_fda_dt` en 2012Q4 y no con `fda_dt`. En los
   fixtures, el período 2012Q4 da N = 5 con `init_fda_dt` y N = 4 con
   `fda_dt`.
+
+## 4. Test lento con `init_fda_dt` contra `receivedate`: PASA
+
+- **Configuración:** la misma de antes, salvo las fechas. openFDA filtra por
+  `receivedate:[20190101 TO 20191231]` y ASCII por
+  `date_field = "init_fda_dt"`, período 2019. Siguen igual: principio
+  activo de los dos lados, todos los roles, regla FDA y tolerancia de
+  ±15 %.
+
+| | ASCII | openFDA | ASCII / openFDA |
+|---|--:|--:|--:|
+| a | 135 | 137 | 0,985 |
+| a+b | 15.724 | 16.617 | 0,946 |
+
+**Diferencia en `a`, caso por caso.** Crucé los `safetyreportid` de la
+consulta de openFDA con los CASEID de ASCII. Coinciden 134.
+
+Solo en openFDA (3):
+
+- **15976328:** está en una lista de eliminados de 2019 (ASCII lo saca),
+  pero openFDA lo sigue publicando, con la versión 2 de febrero de 2019.
+- **16872340** (primera versión recibida el 2019-10-01) y **16939086**
+  (2019-10-20): no aparecen en ningún archivo de 2019. Hipótesis, NO
+  verificada porque no bajé 2020Q1: su primera versión entró a un extracto
+  de 2020 por demora de procesamiento.
+
+Solo en ASCII (1):
+
+- **16030466:** en 2019 el PT era TUBERCULOSIS. Su versión 4 (recibida en
+  enero de 2023) lo cambió a "Disseminated tuberculosis", así que openFDA
+  ya no lo cuenta con el PT exacto.
+
+**Diferencia en `a+b` (−5,4 %):** no la desglosé caso por caso (son unos
+16.000). Las causas esperables son las mismas: casos recibidos a fines de
+2019 que se publicaron en extractos de 2020, actualizaciones posteriores
+que agregan infliximab, y diferencias en las listas de eliminados.
+Pregunta abierta: ¿vale la pena bajar 2020Q1–Q2 para confirmar la
+hipótesis de los extractos tardíos?
+
+- pytest: 262 pasados, 1 deseleccionado (el lento).
+- `pytest -m slow --run-slow`: 1 pasado.
