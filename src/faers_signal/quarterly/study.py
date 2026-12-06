@@ -69,7 +69,7 @@ from pathlib import Path
 
 from ..signals import SignalResult, analyze
 from ..table import InvalidTableError, Table2x2
-from .dedup import DEDUP_RULES, DELETED_MODES, deduplicate, remove_deleted
+from .dedup import DEDUP_RULES, DELETED_MODES, case_key_sql, deduplicate, remove_deleted
 from .ingest import MissingDataError, PARQUET, load_report, quarter_dir, table_path
 from .quarters import FIRST_DELETED_LIST, Quarter, quarter_range
 
@@ -97,6 +97,47 @@ def laers_country_map() -> tuple[dict[str, str], dict]:
     names = {k.strip().upper(): v.strip().upper() for k, v in data["names"].items()}
     return names, {"table": f"faers_signal/{LAERS_COUNTRY_MAP}", "version": data["version"],
                    "sha256": hashlib.sha256(raw).hexdigest(), "names": len(names)}
+
+
+def late_publication_estimate(con, key_sql: str, first: Quarter, last: Quarter, source: str = "demo") -> dict:
+    """Casos recibidos en `last` que la FDA podría publicar recién en el extracto siguiente.
+
+    FAQ 2 de la FDA: un caso que se está actualizando cuando se prepara el
+    extracto sale en el siguiente. Se estima solo con los trimestres
+    cargados: para cada trimestre Q de `first` a `last` - 1, entre los casos
+    de FAERS con INIT_FDA_DT en Q, cuántos aparecen por primera vez en Q
+    ("a tiempo") y cuántos en Q+1 ("tarde"). Con esa proporción se proyecta
+    cuántos de los casos recibidos en `last` saldrán tarde:
+
+        estimado = a_tiempo(last) * tarde / a_tiempo   (sumados sobre los Q previos)
+
+    Subestima: no cuenta los que salen dos o más extractos después. Es un
+    conteo de casos de todo FAERS, antes de filtros y de clasificar droga y
+    evento; no es una estimación por celda.
+    """
+    digits = "regexp_replace(coalesce(init_fda_dt, ''), '[^0-9]', '', 'g')"
+    con.execute(f"""
+        CREATE OR REPLACE TEMP TABLE _first_seen AS
+        SELECT {key_sql} AS k, min(qidx) AS first_q,
+               min(year(try_strptime({digits}, '%Y%m%d')) * 4 + quarter(try_strptime({digits}, '%Y%m%d')) - 1) AS init_q
+        FROM {source}
+        WHERE source = 'faers' AND length({digits}) = 8 AND try_strptime({digits}, '%Y%m%d') IS NOT NULL
+        GROUP BY 1
+    """)
+    on_time, late, last_on_time = con.execute(f"""
+        SELECT count(*) FILTER (WHERE init_q BETWEEN {first.index} AND {last.index - 1} AND first_q = init_q),
+               count(*) FILTER (WHERE init_q BETWEEN {first.index} AND {last.index - 1} AND first_q = init_q + 1),
+               count(*) FILTER (WHERE init_q = {last.index} AND first_q = init_q)
+        FROM _first_seen
+    """).fetchall()[0]
+    con.execute("DROP TABLE _first_seen")
+    out = {"reference_quarters": f"{first}–{Quarter.from_index(last.index - 1)}" if last.index > first.index else None,
+           "on_time": on_time, "late_next_quarter": late, "received_in_last_quarter": last_on_time,
+           "late_fraction": None, "estimated_missing_cases": None}
+    if on_time:
+        out["late_fraction"] = late / (on_time + late)
+        out["estimated_missing_cases"] = round(last_on_time * late / on_time)
+    return out
 
 
 class StudyConfigError(ValueError):
@@ -489,6 +530,26 @@ def compute_counts(data_dir: str | Path, cfg: StudyConfig) -> StudyResult:
                   "partial_rule": "YYYYMM -> día 1; YYYY -> 1 de enero"}
         details["date"] = detail
         n = _step(flow, con, f"period:{col}", n, detail)
+
+        # Aviso: con la fecha de primera recepción, si el rango cargado termina
+        # en el último trimestre del período, faltan los casos de ese trimestre
+        # que la FDA publique en el extracto siguiente (FAQ 2). No se carga nada más.
+        end_q = Quarter(int(cfg.period[1][:4]), (int(cfg.period[1][5:7]) - 1) // 3 + 1)
+        if col == "init_fda_dt" and quarters[-1] <= end_q:
+            est = late_publication_estimate(con, case_key_sql(cfg.merge_laers_faers), quarters[0], quarters[-1])
+            details["late_publication"] = est
+            msg = (f'date_field="init_fda_dt" y el último trimestre cargado ({quarters[-1]}) es el último del '
+                   f"período: pueden faltar casos recibidos en {quarters[-1]} que la FDA publique recién en el "
+                   f"extracto siguiente (FAQ 2 de la FDA). Para incluirlos, cargá también "
+                   f"{quarters[-1].next()}.")
+            if est["estimated_missing_cases"] is not None:
+                msg += (f" Estimación con los trimestres cargados ({est['reference_quarters']}): "
+                        f"{est['late_fraction']:.2%} de los casos salió un trimestre tarde; "
+                        f"~{est['estimated_missing_cases']:,} casos de todo FAERS, antes de filtros "
+                        f"(subestima: no cuenta los que salen dos o más trimestres después).")
+            else:
+                msg += " No se puede estimar cuántos: hace falta más de un trimestre cargado."
+            details.setdefault("warnings", []).append(msg)
 
     # 5. Filtros
     f = cfg.filters

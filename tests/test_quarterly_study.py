@@ -15,6 +15,8 @@ Unidades tras deduplicar (14) y quitar el caso 2002 (eliminado en 2019Q1):
 import pytest
 
 from faers_signal.quarterly.ingest import MissingDataError
+from faers_signal.quarterly.quarters import Quarter
+from faers_signal.report import format_study
 from faers_signal.quarterly.study import (
     StudyConfig,
     StudyConfigError,
@@ -310,3 +312,69 @@ def test_pais_original_de_laers_se_conserva(quarterly_dir):
     assert raw == [("European Union",), ("UNITED STATES",)]  # el Parquet no se toca
     res = run(quarterly_dir)
     assert res.details["laers_country_map"]["laers_demo_rows"] == 4
+
+
+# --- aviso de publicación tardía (date_field = "init_fda_dt") ----------------------
+
+def test_aviso_si_el_rango_termina_en_el_ultimo_trimestre_del_periodo(quarterly_dir):
+    res = run(quarterly_dir, date_field="init_fda_dt")  # período por defecto: límites de quarters
+    [w] = res.details["warnings"]
+    assert "(2019Q1)" in w and "cargá también 2019Q2" in w and "FAQ 2" in w
+    est = res.details["late_publication"]
+    # En los fixtures ningún caso se publicó tarde: la estimación es 0, no "sin dato"
+    assert est["late_next_quarter"] == 0 and est["estimated_missing_cases"] == 0
+    assert est["received_in_last_quarter"] == 1  # 2005, recibido y publicado en 2019Q1
+    assert "Aviso" in format_study(res)
+
+
+def test_sin_aviso_si_el_periodo_termina_antes_del_ultimo_trimestre(quarterly_dir):
+    res = run(quarterly_dir, date_field="init_fda_dt", period=["2012-10-01", "2018-12-31"])
+    assert "warnings" not in res.details and "late_publication" not in res.details
+
+
+def test_sin_aviso_con_otras_fechas(quarterly_dir):
+    for field in ("fda_dt", "event_dt"):
+        assert "warnings" not in run(quarterly_dir, date_field=field).details
+
+
+def test_aviso_no_carga_el_trimestre_siguiente(quarterly_dir):
+    res = run(quarterly_dir, date_field="init_fda_dt")
+    assert max(i["quarter"] for i in res.inputs) == "2019Q1"  # 2019Q2 está bajado, y no se lee
+
+
+def _demo_table(rows):
+    import duckdb
+    con = duckdb.connect()
+    con.execute("CREATE TABLE demo (quarter VARCHAR, qidx INTEGER, source VARCHAR, primaryid VARCHAR, "
+                "caseid VARCHAR, init_fda_dt VARCHAR)")
+    con.executemany("INSERT INTO demo VALUES (?, ?, 'faers', ?, ?, ?)",
+                    [(q, Quarter.parse(q).index, f"{cid}{i}", cid, init) for i, (q, cid, init) in enumerate(rows)])
+    return con
+
+
+def test_estimacion_de_casos_publicados_tarde():
+    from faers_signal.quarterly.dedup import case_key_sql
+    from faers_signal.quarterly.study import late_publication_estimate
+    rows = (
+        # 2019Q1: 4 a tiempo, 1 sale en 2019Q2
+        [("2019Q1", f"A{i}", "20190215") for i in range(4)] + [("2019Q2", "L1", "20190320")]
+        # 2019Q2: 4 a tiempo, 1 sale en 2019Q3
+        + [("2019Q2", f"B{i}", "20190510") for i in range(4)] + [("2019Q3", "L2", "20190601")]
+        # 2019Q3 (último cargado): 12 a tiempo; uno con versión posterior en el mismo trimestre
+        + [("2019Q3", f"C{i}", "20190801") for i in range(12)] + [("2019Q3", "C0", "20190801")]
+        # recibido antes del rango: no cuenta
+        + [("2019Q1", "OLD", "20150101")]
+    )
+    est = late_publication_estimate(_demo_table(rows), case_key_sql(False), Quarter(2019, 1), Quarter(2019, 3))
+    assert (est["on_time"], est["late_next_quarter"], est["received_in_last_quarter"]) == (8, 2, 12)
+    assert est["late_fraction"] == pytest.approx(0.2)
+    assert est["estimated_missing_cases"] == 3  # 12 * 2 / 8
+    assert est["reference_quarters"] == "2019Q1–2019Q2"
+
+
+def test_estimacion_imposible_con_un_solo_trimestre():
+    from faers_signal.quarterly.dedup import case_key_sql
+    from faers_signal.quarterly.study import late_publication_estimate
+    est = late_publication_estimate(_demo_table([("2019Q3", "C1", "20190801")]), case_key_sql(False),
+                                    Quarter(2019, 3), Quarter(2019, 3))
+    assert est["estimated_missing_cases"] is None and est["reference_quarters"] is None

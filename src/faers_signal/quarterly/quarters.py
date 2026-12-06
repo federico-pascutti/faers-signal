@@ -40,6 +40,11 @@ class Quarter:
     def __str__(self) -> str:
         return f"{self.year}Q{self.q}"
 
+    @classmethod
+    def from_index(cls, index: int) -> "Quarter":
+        """Inversa de `index`."""
+        return cls(index // 4, index % 4 + 1)
+
     @property
     def index(self) -> int:
         """Entero creciente (año*4 + trimestre): sirve para ordenar en SQL."""

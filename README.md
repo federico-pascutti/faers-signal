@@ -513,6 +513,12 @@ Lo que conviene saber de cada decisión:
   - `init_fda_dt`: cuándo recibió la FDA la primera versión del caso.
     Equivale a `receivedate` de openFDA: en 150 casos de 2019 coincidieron
     al día. LAERS no la tiene y allí cuenta como fecha faltante;
+    **Ojo:** la FDA puede publicar un caso en el extracto siguiente al de
+    su recepción (FAQ 2). Si el último trimestre cargado es el último del
+    período, el cálculo avisa y estima cuántos casos podrían faltar, con
+    la proporción de casos publicados un trimestre tarde en los trimestres
+    cargados. No carga el trimestre siguiente: para incluirlos, sumalo a
+    `quarters`;
   - `event_dt`: fecha del evento adverso.
 - **Fechas.** Con `date_field = "event_dt"`, `"fda_dt"` o `"init_fda_dt"`, las fechas
   parciales (`YYYYMM`, `YYYY`) se ubican en su primer día. Los casos sin
