@@ -181,22 +181,35 @@ habría que ir a mirar.
 > **La búsqueda por nombre genérico de openFDA también puede perder casos.**
 > Este repo busca la droga en `patient.drug.openfda.generic_name`, un campo
 > que solo existe si openFDA pudo armonizar el producto contra el SPL de
-> EE. UU. Ejemplo medido: infliximab + tuberculosis en 2019 (fecha de la
-> versión más reciente, cualquier rol). openFDA cuenta **76** casos; los
-> archivos trimestrales de la FDA, **150**. Los 150 se buscaron uno por uno
-> en openFDA:
+> EE. UU.
+>
+> Ejemplo medido: infliximab + tuberculosis en 2019, en cualquier rol, por
+> la **fecha de la versión más reciente** de cada caso (`receiptdate` en
+> openFDA, `fda_dt` en los archivos trimestrales). openFDA cuenta **76**
+> casos; los archivos trimestrales de la FDA, **150**. Los 150 se buscaron
+> uno por uno en openFDA:
 >
 > - **75** coinciden con la búsqueda por `generic_name`;
-> - **~47** tienen infliximab como principio activo (`activesubstancename`)
->   pero ningún `generic_name`, porque el producto está informado con un
->   nombre que no figura en el SPL de EE. UU. (`INFLIXIMAB, RECOMBINANT`,
->   `REVELLEX`, `REMSIMA`, `BIO-MANGUINHOS INFLIXIMABE`);
-> - **~28** se actualizaron después de 2019, y openFDA solo guarda la
->   última versión de cada caso.
+> - **42** tienen la tuberculosis, un `receiptdate` de 2019 e infliximab
+>   como principio activo (`activesubstancename`), pero ningún
+>   `generic_name`. El producto está informado con un nombre que no figura
+>   en el SPL de EE. UU. (`INFLIXIMAB, RECOMBINANT`, `REVELLEX`, `REMSIMA`,
+>   `BIO-MANGUINHOS INFLIXIMABE`);
+> - **33** se actualizaron después de 2019 (`receiptdate` de 2020 a 2024).
+>   openFDA solo guarda la última versión de cada caso, así que quedan
+>   fuera del año. Por eso no cuentan, tengan o no `generic_name`.
+>
+> El caso 76 de openFDA está en una lista de casos eliminados de 2019; por
+> eso los archivos trimestrales no lo cuentan.
+>
+> Si se compara lo mismo de los dos lados, las fuentes coinciden: principio
+> activo y **fecha de la primera versión** (`receivedate` en openFDA,
+> `init_fda_dt` en los archivos trimestrales) dan **137** casos en openFDA
+> y **135** en los archivos trimestrales. Ver
+> [Comparación con openFDA](#comparación-con-openfda).
 >
 > Las cifras de openFDA de este README no se recalcularon: pueden subcontar
-> los productos que openFDA no armoniza. Ver
-> [Comparación con openFDA](#comparación-con-openfda) y NOTAS.md.
+> los productos que openFDA no armoniza. Detalle en NOTAS.md.
 
 ## Qué hace
 
