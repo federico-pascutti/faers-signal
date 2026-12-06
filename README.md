@@ -177,6 +177,27 @@ anti-TNF son 1,6 millones, alrededor de una hora con API key. Los tests de
 fijan este comportamiento. Si openFDA cambiara la indexación, fallarían, y
 habría que ir a mirar.
 
+> [!WARNING]
+> **La búsqueda por nombre genérico de openFDA también puede perder casos.**
+> Este repo busca la droga en `patient.drug.openfda.generic_name`, un campo
+> que solo existe si openFDA pudo armonizar el producto contra el SPL de
+> EE. UU. Ejemplo medido: infliximab + tuberculosis en 2019 (fecha de la
+> versión más reciente, cualquier rol). openFDA cuenta **76** casos; los
+> archivos trimestrales de la FDA, **150**. Los 150 se buscaron uno por uno
+> en openFDA:
+>
+> - **75** coinciden con la búsqueda por `generic_name`;
+> - **~47** tienen infliximab como principio activo (`activesubstancename`)
+>   pero ningún `generic_name`, porque el producto está informado con un
+>   nombre que no figura en el SPL de EE. UU. (`INFLIXIMAB, RECOMBINANT`,
+>   `REVELLEX`, `REMSIMA`, `BIO-MANGUINHOS INFLIXIMABE`);
+> - **~28** se actualizaron después de 2019, y openFDA solo guarda la
+>   última versión de cada caso.
+>
+> Las cifras de openFDA de este README no se recalcularon: pueden subcontar
+> los productos que openFDA no armoniza. Ver
+> [Comparación con openFDA](#comparación-con-openfda) y NOTAS.md.
+
 ## Qué hace
 
 Dado un par droga-evento (o una droga y sus N eventos más reportados):
