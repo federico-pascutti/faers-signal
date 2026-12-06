@@ -4,6 +4,14 @@
     faers-signal pairs --drug infliximab --top 10
     faers-signal class-sensitivity --drug tnf_inhibitors --event tuberculosis
 
+Archivos trimestrales ASCII de la FDA (segunda fuente de datos):
+
+    faers-signal quarterly-download --from 2014Q3 --to 2023Q4
+    faers-signal quarterly-ingest   --from 2014Q3 --to 2023Q4
+    faers-signal quarterly-verify
+    faers-signal quarterly-study --config estudio.toml
+    faers-signal quarterly-study --replay salida/estudio.run.json
+
 Por compatibilidad, sin subcomando se asume `pairs`.
 """
 
@@ -28,18 +36,22 @@ from .openfda import (
 from .report import (
     format_class,
     format_pair,
+    format_study,
     write_class_csv,
     write_class_markdown,
     write_csv,
     write_markdown,
     write_ranking_csv,
+    write_study_csv,
+    write_study_markdown,
 )
 from .sensitivity import DEFAULT_MIN_CASES, class_sensitivity
 from .signals import analyze
 from .table import InvalidTableError
 
 DEFAULT_CACHE = Path.home() / ".cache" / "faers-signal"
-COMMANDS = ("pairs", "class-sensitivity")
+COMMANDS = ("pairs", "class-sensitivity", "quarterly-download", "quarterly-ingest",
+            "quarterly-verify", "quarterly-study")
 
 
 def _common(p: argparse.ArgumentParser) -> None:
@@ -72,7 +84,7 @@ EVENT_HELP = "Preferred Term de MedDRA o nombre de grupo. Grupos: "
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="faers-signal",
-        description="Detección de señales de desproporcionalidad en FAERS (openFDA). "
+        description="Detección de señales de desproporcionalidad en FAERS (openFDA o archivos trimestrales ASCII). "
         "La desproporcionalidad NO es causalidad.",
     )
     sub = p.add_subparsers(dest="command", required=True)
@@ -99,7 +111,81 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"Piso de casos (a) para el cociente máx/mín principal (default {DEFAULT_MIN_CASES}). "
         "El cociente con todos los miembros se informa siempre.",
     )
+
+    _quarterly(sub)
     return p
+
+
+def _quarterly(sub) -> None:
+    data_help = ("Directorio de los archivos trimestrales, FUERA del repo (default: variable de "
+                 "entorno FAERS_DATA_DIR o ~/.local/share/faers-signal/quarterly)")
+
+    def rng(parser, required=True):
+        parser.add_argument("--from", dest="q_from", required=required, metavar="AAAAQn",
+                            help="Primer trimestre, por ejemplo 2014Q3")
+        parser.add_argument("--to", dest="q_to", required=required, metavar="AAAAQn",
+                            help="Último trimestre, incluido")
+        parser.add_argument("--data-dir", type=Path, default=None, help=data_help)
+
+    dl = sub.add_parser("quarterly-download", help="Bajar los zip trimestrales ASCII de la FDA (idempotente)")
+    rng(dl)
+    ing = sub.add_parser("quarterly-ingest", help="Pasar los zip bajados a Parquet con columnas canónicas")
+    rng(ing)
+    ing.add_argument("--force", action="store_true", help="Rehacer aunque ya estén ingeridos")
+    ver = sub.add_parser("quarterly-verify", help="Recalcular tamaño y sha256 de los zip del manifiesto")
+    rng(ver, required=False)
+    st = sub.add_parser("quarterly-study", help="Tabla 2x2 y métricas desde una configuración TOML")
+    src = st.add_mutually_exclusive_group(required=True)
+    src.add_argument("--config", type=Path, help="Configuración del estudio (TOML; ver README)")
+    src.add_argument("--replay", type=Path, help="Repetir un cálculo desde su registro .run.json")
+    st.add_argument("--data-dir", type=Path, default=None, help=data_help)
+    st.add_argument("--out-dir", type=Path, default=Path("salida"), help="Carpeta de salida (default: salida/)")
+
+
+def _quarters_arg(args):
+    from .quarterly.quarters import quarter_range
+
+    if args.q_from is None and args.q_to is None:
+        return None
+    if args.q_from is None or args.q_to is None:
+        raise ValueError("--from y --to van juntos")
+    return quarter_range(args.q_from, args.q_to)
+
+
+def run_quarterly(args) -> int:
+    from .quarterly.download import download_quarters, resolve_data_dir, verify
+    from .quarterly.ingest import ingest_quarters
+    from .quarterly.provenance import replay, write_run
+    from .quarterly.study import StudyConfig, compute_table
+
+    data_dir = resolve_data_dir(args.data_dir)
+    if args.command == "quarterly-download":
+        print(f"Directorio de datos: {data_dir}")
+        download_quarters(data_dir, _quarters_arg(args))
+        return 0
+    if args.command == "quarterly-ingest":
+        ingest_quarters(data_dir, _quarters_arg(args), force=args.force)
+        return 0
+    if args.command == "quarterly-verify":
+        problems = verify(data_dir, _quarters_arg(args))
+        for pr in problems:
+            print(f"[problema] {pr}", file=sys.stderr)
+        print("Manifiesto verificado: sin problemas." if not problems else f"{len(problems)} problemas.")
+        return 1 if problems else 0
+
+    if args.replay:
+        res = replay(args.replay, data_dir)
+        stem = args.replay.name.removesuffix(".run.json") + "_replay"
+        print(f"Replay de {args.replay}: mismos datos de entrada (hash) y mismos conteos.")
+    else:
+        res = compute_table(data_dir, StudyConfig.from_toml(args.config))
+        stem = args.config.stem
+    print(format_study(res), end="\n\n")
+    run_path = write_run(res.provenance, args.out_dir / f"{stem}.run.json")
+    csv_path = write_study_csv(res, args.out_dir / f"{stem}.csv")
+    md_path = write_study_markdown(res, args.out_dir / f"{stem}.md")
+    print(f"Escrito: {csv_path}\nEscrito: {md_path}\nEscrito: {run_path}")
+    return 0
 
 
 def _progress_printer():
@@ -236,6 +322,19 @@ def main(argv: list[str] | None = None) -> int:
     if argv and argv[0] not in COMMANDS and argv[0] not in ("-h", "--help"):
         argv.insert(0, "pairs")  # compatibilidad: sin subcomando = pairs
     args = build_parser().parse_args(argv)
+    if args.command.startswith("quarterly-"):
+        from .quarterly.download import DataDirError, DownloadError
+        from .quarterly.ingest import IngestError, MissingDataError
+        from .quarterly.provenance import ReplayError
+        from .quarterly.quarters import QuarterError
+        from .quarterly.study import StudyConfigError
+
+        try:
+            return run_quarterly(args)
+        except (DataDirError, DownloadError, IngestError, MissingDataError, ReplayError,
+                QuarterError, StudyConfigError, ValueError, FileNotFoundError) as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 2
     try:
         if args.command == "class-sensitivity":
             return run_class_sensitivity(args)
