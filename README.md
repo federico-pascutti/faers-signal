@@ -538,25 +538,30 @@ del lector o los conteos.
 ### Comparación con openFDA
 
 `tests/test_quarterly_vs_openfda.py` es un test lento y opcional, fuera de
-CI (`pytest -m slow --run-slow`). Compara infliximab + tuberculosis en 2019,
-contando la droga **por principio activo** de los dos lados:
+CI (`pytest -m slow --run-slow`). Compara infliximab + tuberculosis en 2019:
 
-- openFDA, por `activesubstancename`;
-- ASCII, con `drug_fields = "both"`.
+- **Droga:** por principio activo de los dos lados (`activesubstancename`
+  en openFDA, `drug_fields = "both"` en ASCII).
+- **Período:** la fecha en que la FDA recibió la **primera** versión del
+  caso: `receivedate` en openFDA, `init_fda_dt` en ASCII. Las dos fechas
+  coincidieron al día en los 150 casos revisados a mano.
+- **Tolerancia:** ±15 %, **elegida por este proyecto, sin respaldo
+  bibliográfico**.
 
-El período es la fecha de la versión más reciente: `receiptdate` en
-openFDA y `fda_dt` en ASCII. La tolerancia es de ±15 %, **elegida por este
-proyecto, sin respaldo bibliográfico**.
+**Pasa:**
 
-**Hoy no cierra:** a = 150 en ASCII contra 118 en openFDA, y a+b = 19.682
-contra 14.813. La diferencia de `a` está explicada caso por caso:
+| | ASCII | openFDA | Diferencia |
+|---|--:|--:|--:|
+| a | 135 | 137 | −1,5 % |
+| a+b | 15.724 | 16.617 | −5,4 % |
 
-- 117 de los 150 casos tienen en openFDA un `receiptdate` de 2019;
-- los otros 33 se actualizaron entre 2020 y 2024, y openFDA solo guarda la
-  última versión de cada caso.
+La diferencia en `a` está explicada caso por caso: 3 casos solo en openFDA
+y 1 solo en ASCII (detalle en NOTAS.md). Viene de que openFDA mira la
+versión de cada caso a hoy, y el ASCII de 2019, la de 2019.
 
-Con un solo año de archivos ASCII ese desfase no se puede igualar. Detalle
-en NOTAS.md.
+Antes el test comparaba la fecha de la versión más reciente (`receiptdate`
+contra `fda_dt`) y fallaba, 150 contra 118: 33 casos se habían actualizado
+después de 2019.
 
 ## Las estadísticas, en lenguaje llano
 

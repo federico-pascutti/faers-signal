@@ -16,18 +16,22 @@ Se compara lo mismo de los dos lados:
     NOTAS.md).
   - ASCII: la subcadena INFLIXIMAB en PROD_AI o en DRUGNAME
     (`drug_fields = "both"`).
-- **Período: 2019, por la fecha de la versión más reciente de cada caso.**
-  - openFDA: `receiptdate` ("Date that the most recent information in the
-    report was received by FDA", open.fda.gov/fields/drugevent.yaml).
-  - ASCII: FDA_DT de la versión elegida por la regla FDA, cargando los
-    archivos 2019Q1–2019Q4.
+- **Período: 2019, por la fecha en que la FDA recibió la PRIMERA versión.**
+  - openFDA: `receivedate` ("Date that the report was first received by
+    FDA", open.fda.gov/fields/drugevent.yaml).
+  - ASCII: INIT_FDA_DT (`date_field = "init_fda_dt"`), cargando los
+    archivos 2019Q1–2019Q4. En los 150 casos revisados a mano coincidió al
+    día con `receivedate` (NOTAS.md).
+  Antes se comparaba la fecha de la versión más reciente (`receiptdate`
+  contra FDA_DT). Fallaba porque openFDA tiene la última versión a HOY, y
+  33 casos se actualizaron después de 2019 (NOTAS.md).
 
 Lo que sigue sin ser igual (y la tolerancia tiene que absorber):
 
-- openFDA tiene la última versión de cada caso a HOY. Un caso de 2019
-  actualizado en 2021 tiene receiptdate 2021 y queda fuera de su conteo;
-  el ASCII de 2019 sí trae su versión de 2019.
-- La deduplicación y las listas de eliminados no son las mismas.
+- openFDA mira la última versión de cada caso a HOY. Una actualización
+  posterior a 2019 puede agregar o quitar la droga o el evento, y una lista
+  de eliminados posterior puede sacar el caso. El ASCII de 2019 mira la
+  última versión dentro de 2019, con las listas publicadas hasta 2019Q4.
 
 TOLERANCIA: ±15 % relativo, sobre a y sobre a + b. Es una elección de este
 proyecto, sin respaldo bibliográfico: busca errores groseros (un join roto,
@@ -44,7 +48,7 @@ from faers_signal.quarterly.quarters import quarter_range
 from faers_signal.quarterly.study import StudyConfig, compute_counts
 
 REL_TOL = 0.15
-PERIOD = "receiptdate:[20190101 TO 20191231]"
+PERIOD = "receivedate:[20190101 TO 20191231]"
 ACTIVE_SUBSTANCE = 'patient.drug.activesubstance.activesubstancename:"infliximab"'
 
 
@@ -56,7 +60,7 @@ def test_infliximab_tuberculosis_2019_ascii_vs_openfda_por_principio_activo():
     ingest_quarters(data_dir, quarters)
 
     ascii_ = compute_counts(data_dir, StudyConfig.from_dict({
-        "quarters": ["2019Q1", "2019Q4"], "date_field": "fda_dt",
+        "quarters": ["2019Q1", "2019Q4"], "date_field": "init_fda_dt",
         "period": ["2019-01-01", "2019-12-31"], "dedup_rule": "fda",
         "roles": ["PS", "SS", "C", "I"], "drug_names": ["INFLIXIMAB"], "drug_match": "contains",
         "drug_fields": "both", "event_pts": ["TUBERCULOSIS"],
