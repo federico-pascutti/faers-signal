@@ -860,3 +860,537 @@ correr el comando sin opciones. Si lo querés en `suspect`, es una línea en
 4. **Sensibilidad de clase en modo suspect:** cuesta una corrida por
    miembro, del orden de horas para las dos clases. ¿Vale la pena para
    cruzar los ejes de rol y clase?
+
+---
+
+# Tanda: archivos trimestrales ASCII de FAERS (2026-12-06)
+
+Plan aprobado con cuatro respuestas: DuckDB sí; eliminados hasta el fin del
+rango, configurable; droga solo en rol excluido -> "otra droga",
+configurable; LAERS/FAERS como el mismo caso solo si la FDA lo documenta.
+Agregados: `date_field` y `drug_match = "contains"`.
+
+No se analizó ningún par del protocolo del estudio (semaglutida, GLP-1,
+finasterida, SGLT2). Sobre datos reales solo se corrieron: la ingesta de
+2012Q3, 2012Q4, 2026Q3 y 2019Q1–Q4 (estructura y conteos de filas), una
+comparación de identificadores LAERS/FAERS, y el test lento
+infliximab + tuberculosis (par ya analizado en el repo).
+
+## Decisiones
+
+- **Lectura en Python, no directo en DuckDB.** DuckDB 2.0.1 rechazó
+  `drug12q4.txt` ("File is not latin-1 encoded", por el BOM) y no permite
+  contar qué hace con las filas irregulares. Python lee línea por línea y
+  cuenta cuatro cosas: `$` final de más, filas partidas, filas rechazadas
+  (con muestra) y líneas leídas como latin-1. DuckDB solo escribe Parquet y
+  consulta.
+  - En los zips reales probados, líneas = filas + encabezado en las siete
+    tablas, sin un solo rechazo.
+  - En LAERS el 100 % de las filas tiene el `$` final de más.
+- **Una fila corta seguida de una completa no se une con ella.** Se rechaza
+  solo la corta. La primera versión unía las dos y perdía la buena; lo
+  detectó un test.
+- **Unidad de conteo:** el caso con `fda` y `latest_primaryid`; el reporte
+  (cada versión de cada trimestre) con `none`.
+- **Regla FDA.** Mayor CASEVERSION, después mayor FDA_DT, después mayor
+  PRIMARYID (comparado como número) y, como último desempate, el trimestre
+  más reciente. Ese último paso cubre la FAQ 29: la misma versión publicada
+  en 2012Q4 y 2013Q1, "the latest record will contain the most complete
+  information".
+- **LAERS.** No tiene CASEVERSION (queda en NULL), así que la misma regla se
+  reduce a mayor FDA_DT y, si empatan, mayor ISR. Se apoya en la FAQ 1:
+  cada ISR es una versión del CASE, y "the latest ISR represented the most
+  current information".
+- **`deleted_cases` por defecto.** Es `range_end`, salvo con
+  `dedup_rule = "none"`, donde pasa a `ignore`: un análisis "sin
+  deduplicar" en un paper casi nunca aplica eliminados. El valor resuelto
+  queda en el registro.
+- **Eliminados y LAERS.** Las listas de eliminados son CASEID de FAERS y no
+  se aplican a casos de LAERS si no se fusionan los espacios de números.
+- **Período.** `quarters` define los archivos que se cargan. `date_field`
+  y `period` filtran después de deduplicar, por la fecha de la versión
+  elegida.
+  - Fechas parciales: YYYYMM se ubica en el día 1 y YYYY en el 1 de enero,
+    lo mismo que hacía LAERS (FAQ 3). Se cuentan.
+  - `period` junto con `date_field = "quarter"` es un error, no se ignora.
+- **`drug_fields`.** Lo pedido es `prod_ai_then_drugname`. Pero con
+  "drug_names admite principios activos y marcas", una marca casi nunca
+  está en PROD_AI y, con esa regla, solo coincidiría en filas sin PROD_AI.
+  Por eso agregué `drug_fields = "both"`. El resultado informa cuántos
+  casos coincidieron por cada campo.
+- **Combinaciones.** PROD_AI se separa por `\` y alcanza con que coincida un
+  componente (`include_combinations = true`). En DRUGNAME no se separa nada:
+  no tiene separador estándar.
+- **Comparador como lista.** Usa los mismos roles que la droga
+  (`comparator_roles` configurable). Un caso con la droga y con un
+  comparador va a la fila de la droga.
+- **Filtros.** Un valor faltante excluye la unidad y se cuenta aparte del
+  "fuera de rango".
+  - LAERS no tiene OCCR_COUNTRY.
+  - El REPORTER_COUNTRY de LAERS viene con nombre completo ("UNITED
+    STATES"). FAERS usa ISO y desde 2021Q4 GENC (ASC_NTS). No mapeé nombres
+    a códigos.
+- **Rol DN.** "Drug Not Administered" existe desde 2024Q4 y se acepta en
+  `roles`.
+- **Fixtures sintéticas generadas en cada sesión**, sin zips versionados.
+  Los trimestres intermedios van vacíos porque un rango exige todos los
+  trimestres. La sesión de tests tarda unos 16 s, frente a 3 s antes.
+
+## LAERS/FAERS: ¿el mismo número es el mismo caso? (pedido 4)
+
+**No lo encontré documentado.** Por eso es configurable
+(`merge_laers_faers`) y está apagado por defecto.
+
+Dónde busqué:
+
+- La página QDE de la FDA. No dice nada sobre números de caso.
+- `README.doc` y `FAQs.doc` del zip 2012Q4, y `ASC_NTS.doc` del zip 2012Q4.
+- `ASC_NTS.pdf` y `FAQs.pdf` del zip 2026Q3 (revisados en enero de 2025 y
+  octubre de 2024).
+- `README.doc` y `Asc_nts.doc` del zip 2012Q3.
+
+Lo más cercano:
+
+- **ASC_NTS, tabla G.** Mapea el CAMPO `CASE` de LAERS al campo `CASEID` de
+  FAERS. Es una equivalencia de campos, no de valores.
+- **FAQ 7.** "When we transferred LAERS data into the FAERS database...":
+  los datos se migraron.
+- **README de 2012Q3.** Habla de los casos futuros de FAERS: "When an event
+  has a follow up report it will retain the same case number but have a
+  new sequential version number".
+- **En contra:** el ejemplo de la documentación LAERS es "ISR 3078140" y el
+  de FAERS, "Case 3078140 version 1". Eso sugiere que en la migración un ISR
+  pudo convertirse en número de caso.
+
+Evidencia empírica, sin valor documental, de los zips 2012Q3 y 2012Q4:
+
+- **13.021 `CASE` de LAERS reaparecen como `caseid` en 2012Q4.** En las
+  muestras miradas coinciden la edad, el sexo y la fecha de evento, y el
+  `init_fda_dt` es anterior a 2012.
+- **4.732 ISR de LAERS también coinciden con algún `caseid` de FAERS.** Las
+  numeraciones se cruzan.
+
+Sugiere que los números de caso se conservaron, pero no lo demuestra.
+**Pregunta abierta:** ¿alcanza esta evidencia para encenderlo en el estudio,
+o lo preguntamos a la FDA?
+
+## Bug encontrado por el test lento: listas de eliminados con otro nombre
+
+- **Qué pasaba.** El patrón esperaba `DELETE19Q1.txt`, como en 2026Q3. Los
+  zips de 2019 traen `deleted/ADR19Q1DeletedCases.txt`, y 2019Q1 trae
+  además `deleted/AllDeletedCases.txt`, acumulativa, con 83.845 líneas. Se
+  ignoraban **sin aviso**.
+- **Arreglo.** Se reconoce cualquier `.txt` dentro de `deleted/` o con
+  "delete" en el nombre, se aceptan varios por zip y se guarda de qué lista
+  sale cada CASEID.
+- **Además**, cualquier `.txt` no reconocido se informa como aviso.
+- `PARSER_VERSION` pasó a 2, lo que cambia el hash de datos de los registros
+  viejos (a propósito).
+- **Efecto en 2019:** de 0 casos eliminados a 5.147.
+- **Ojo con 2019Q1.** Con `range_end`, `AllDeletedCases.txt` entra en
+  cualquier rango que termine en 2019Q1 o después. Es lo que estaba
+  publicado; lo dejo dicho porque es una lista acumulativa histórica, no
+  solo del trimestre.
+
+## Test lento: infliximab + tuberculosis 2019, ASCII contra openFDA — FALLA
+
+- **Configuración.**
+  - ASCII: archivos 2019Q1–Q4, regla FDA, `fda_dt` en 2019, todos los
+    roles, `contains INFLIXIMAB`.
+  - openFDA: `receiptdate` en 2019, que es "Date that the most recent
+    information in the report was received by FDA", según
+    open.fda.gov/fields/drugevent.yaml. Así se compara la versión más
+    reciente con la versión más reciente.
+- **Resultado.** ASCII: a = 150, a+b = 19.682. openFDA: a = 76,
+  a+b = 13.156. La tolerancia de ±15 % (elección del proyecto) **no se
+  tocó**. El test queda fallando; como está fuera de CI, la CI sigue verde.
+- **Diagnóstico.** Busqué los 150 CASEID en openFDA por `safetyreportid`.
+  Están todos.
+  - **75** cumplen la consulta de openFDA, que da 76.
+  - **~47** tienen TUBERCULOSIS y una droga con `activesubstancename`
+    INFLIXIMAB, pero **sin bloque `openfda`**, así que no tienen
+    `generic_name`. Los nombres son `INFLIXIMAB, RECOMBINANT` (49 entradas),
+    `REVELLEX`, `REMSIMA`, `BIO-MANGUINHOS INFLIXIMABE` e `INFLIXIMAB
+    HOSPIRA`, productos y nombres que no están en el SPL de EE. UU.
+  - **~28** tienen la última versión en 2020–2024: openFDA solo tiene la
+    última, y su `receiptdate` queda fuera de 2019.
+  - Los biosimilares por PROD_AI son 2 casos (INFLIXIMAB-DYYB). No explican
+    nada.
+- **Conclusión.** No es un error del pipeline ASCII. La búsqueda por
+  `generic_name` de openFDA pierde alrededor del 31 % de los casos de este
+  par por falta de armonización. Esto afecta también a las cifras de openFDA
+  de este repo; ya estaba en Limitaciones ("solo se reconocen las drogas que
+  openFDA pudo normalizar"), pero ahora tiene número.
+
+**Preguntas abiertas:**
+
+1. ¿Cambiamos el test por uno que compare lo comparable (por ejemplo, el
+   conteo por `activesubstancename` en openFDA, o la intersección por
+   `safetyreportid`)? ¿O lo dejamos fallando como documentación del
+   hallazgo? No lo cambié: el pedido era conteo contra conteo.
+2. ¿Vale la pena medir la falta de armonización de openFDA para las otras
+   drogas del repo (anti-TNF, AINEs)? Sería un cuarto eje de sensibilidad
+   ("fuente de datos").
+
+## Otras preguntas abiertas
+
+3. **REPORTER_COUNTRY de LAERS.** ¿Mapeamos los nombres a códigos ISO? Hoy
+   un filtro `country = ["US"]` deja afuera todo LAERS con
+   `reporter_country`, y con `occr_country` LAERS no tiene dato. Se informa
+   como faltante, pero hay que saberlo.
+4. **Reglas de deduplicación adicionales.** Algunos papers deduplican por
+   coincidencia demográfica (fecha de evento, sexo, edad, país, drogas,
+   PT). El registro de reglas lo admite, pero no lo implementé sin un paper
+   concreto que fije los campos.
+5. **Primer extracto de FAERS.** 2012Q4 cubre del 2012-08-28 al 2012-12-31
+   e incluye reportes periódicos de julio y agosto de 2012 (README.doc
+   2012Q4). Un rango 2012Q3–2012Q4 con `date_field = "quarter"` puede
+   contar versiones de un mismo período en las dos bases.
+
+## Estado al cerrar esta tanda
+
+- pytest: **259 pasados**, 1 deseleccionado (el lento). Los 170 anteriores
+  siguen en verde, sin tocar ninguno.
+- `pytest -m slow --run-slow`: **1 fallado** (ver arriba).
+- Datos reales en `~/.local/share/faers-signal/quarterly` (fuera del repo):
+  zips 2019Q1–Q4 (~250 MB), sus Parquet y la caché de openFDA del test
+  lento. En el scratchpad de la sesión quedaron, para borrar, los zips de
+  2012Q3, 2012Q4 y 2026Q3 que usé para ver la estructura.
+
+---
+
+# Respuestas a las preguntas de la tanda de archivos trimestrales (2026-12-06)
+
+## 1. Fusión LAERS/FAERS: queda apagada por defecto
+
+Decisión del usuario: `merge_laers_faers = false` por defecto. La evidencia
+empírica queda documentada en tres lugares: el docstring de
+`quarterly/dedup.py`, la tabla de opciones del README y la sección "LAERS/FAERS" de
+arriba.
+
+- **A favor:** 13.021 `CASE` de 2012Q3 reaparecen como `caseid` en 2012Q4.
+  En las muestras coinciden la edad, el sexo y la fecha de evento, y el
+  `init_fda_dt` es anterior a 2012.
+- **En contra de darlo por sentado:** 4.732 ISR de 2012Q3 también coinciden
+  con algún `caseid` de 2012Q4.
+- No hay documentación de la FDA que lo confirme.
+
+## 2. Test lento: ahora por principio activo de los dos lados — sigue sin cerrar
+
+Cambio pedido:
+
+- **openFDA:** `patient.drug.activesubstance.activesubstancename:"infliximab"`.
+- **ASCII:** `drug_fields = "both"`, `contains INFLIXIMAB`.
+- **Sin cambios:** año 2019, `receiptdate` contra `fda_dt` (fecha de la
+  versión más reciente), todos los roles, regla FDA y tolerancia de ±15 %.
+
+**Resultado:**
+
+| Fuente | a | a+b |
+|---|--:|--:|
+| ASCII | 150 | 19.682 |
+| openFDA | 118 | 14.813 |
+| Cociente | 0,79 | 0,75 |
+
+Falla, y **lo dejé fallando**, sin cambiar la tolerancia ni el criterio de
+fecha.
+
+Por qué no cierra, con el desglose de la búsqueda caso por caso
+(`safetyreportid`) de la tanda anterior:
+
+- De los 150 casos de ASCII, **117** tienen en openFDA un `receiptdate` de
+  2019 y la tuberculosis (75 con `generic_name` infliximab + 42 sin bloque
+  `openfda`). openFDA cuenta 118: el cambio a principio activo recuperó
+  justamente los casos sin armonizar.
+- Los **33** restantes tienen su última versión en 2020 (16), 2021 (8),
+  2022 (5), 2023 (3) o 2024 (1). openFDA solo guarda la última versión de
+  cada caso; el ASCII de 2019 trae la versión de 2019.
+- En `a+b` pasa lo mismo, y es razonable que el efecto sea mayor: un año de
+  archivos acumula versiones que después se actualizaron. Además pesan los
+  eliminados publicados después de 2019, que openFDA ya aplicó. No lo
+  desglosé caso por caso: son 19.682 casos.
+
+**Cómo podría cerrar, si lo querés** (no lo hice: cambia el criterio pedido):
+
+- (a) cargar en ASCII también los trimestres posteriores (2020–2026) y
+  aplicar todas las listas de eliminados; así la versión elegida es la
+  última a hoy, como en openFDA;
+- (b) comparar por `receivedate` (primera versión) contra `init_fda_dt`.
+
+El hallazgo original (150 contra 76 por `generic_name`, con el desglose
+75 / ~47 sin bloque `openfda` / ~28 actualizados después) queda arriba, en
+la sección "Test lento" de la tanda anterior.
+
+## 4. Países de LAERS: tabla de equivalencias a ISO 3166-1
+
+- **Tabla:** `src/faers_signal/data/laers_countries.toml`, versión 1. Tiene
+  132 nombres, sacados de los 133 valores distintos de `REPORTER_COUNTRY`
+  en `aers_ascii_2012q3.zip`. Antes de escribirla verifiqué que las claves
+  coincidan exactamente con esos nombres y que no haya códigos repetidos.
+- **Sin equivalencia, a propósito:** "European Union" (1 reporte). EU no es
+  un código asignado de ISO 3166-1. Casos dudosos que resolví:
+  - "CROATIA (local name: Hrvatska)" -> HR;
+  - "SLOVAKIA (Slovak Republic)" -> SK;
+  - "SWAZILAND" -> SZ (hoy Eswatini, mismo código);
+  - "MACEDONIA, THE FORMER YUGOSLAV REPUBLIC OF" -> MK;
+  - "PALESTINIAN TERRITORY, OCCUPIED" -> PS;
+  - "TAIWAN, PROVINCE OF CHINA" -> TW;
+  - "CURACAO" -> CW.
+- **Dónde se aplica:** al calcular (paso 1b de `compute_counts`), no al
+  ingerir.
+  - El Parquet conserva el valor original y no hace falta reingerir si la
+    tabla cambia.
+  - En la tabla de trabajo, el original queda en
+    `reporter_country_original`.
+  - El sha256 de la tabla va en `code.laers_country_map_sha256` de cada
+    registro.
+- **Nombres sin equivalencia:** conservan el nombre, así que un filtro por
+  código los cuenta como "fuera" y no como "faltante". Se informan en
+  `details.laers_country_map.unmapped` con su conteo de filas de DEMO
+  (antes de deduplicar).
+- **Sobre el dato real de 2012Q3:** 136.203 filas de LAERS. 135.858 se
+  convirtieron, 344 vienen sin país y 1 queda sin equivalencia.
+- **Límite:** solo vi los nombres de 2012Q3. Otros trimestres de LAERS
+  (2004–2012) pueden traer nombres nuevos: aparecerán en `unmapped` y habrá
+  que sumarlos a la tabla, subiendo la versión.
+- **Fixtures:** el caso sintético L5001 pasó de "JAPAN" a "European Union",
+  para cubrir un nombre sin equivalencia. No cambió ningún conteo de los
+  tests existentes. Se sumaron 2 tests.
+
+## 5. Deduplicación demográfica: no se implementa por ahora
+
+Decisión del usuario. Las reglas siguen siendo `none`, `fda` y
+`latest_primaryid`. Si se retoma, hace falta un paper de referencia que fije
+los campos (fecha de evento, sexo, edad, país, drogas, PT) y el criterio de
+coincidencia. `DEDUP_RULES` en `quarterly/dedup.py` admite agregar la regla
+sin cambiar el resto.
+
+## Estado al cerrar las respuestas
+
+- pytest: 261 pasados y 1 deseleccionado (el lento). Son 2 tests nuevos,
+  los de la tabla de países.
+- El test lento sigue fallando: a = 150 contra 118. Ver el punto 2.
+
+---
+
+# Test lento: pasar a la fecha de la primera versión (2026-12-06)
+
+## 1. Qué campo de fecha usaba el test
+
+Lo verifiqué en `tests/test_quarterly_vs_openfda.py` (commit 31d8819):
+
+- **openFDA:** `PERIOD = "receiptdate:[20190101 TO 20191231]"`. Según
+  open.fda.gov/fields/drugevent.yaml, `receiptdate` es la fecha de la
+  información MÁS RECIENTE.
+- **ASCII:** `date_field = "fda_dt"`, es decir, el FDA_DT de la versión que
+  elige la regla FDA dentro de 2019Q1–Q4.
+
+Las dos fuentes usaban la fecha de la versión más reciente, no
+`receivedate`. Por eso la explicación anterior ("openFDA solo tiene la
+última versión y su `receiptdate` cae después de 2019") era coherente con
+lo que el test filtraba. El punto 2 lo verifica caso por caso.
+
+## 2. Los casos que faltaban en openFDA: revisión caso por caso
+
+Para cada uno de los 150 casos de ASCII bajé de openFDA (por
+`safetyreportid`) el `receivedate`, el `receiptdate`, la versión, si alguna
+droga tiene `activesubstancename` con INFLIXIMAB y si figura TUBERCULOSIS.
+Del lado de ASCII tomé `init_fda_dt` y `fda_dt` de la versión elegida.
+
+- **openFDA cuenta, de esos 150, 117 casos** (receiptdate 2019 +
+  infliximab + TB). Su total es 118: cuenta un caso más que no está entre
+  los 150 de ASCII. Por eso los casos que faltan son **33**, no 32 (que es
+  la diferencia neta 150 − 118).
+- **Los 33 tienen el `receiptdate` después de 2019:** 16 en 2020, 8 en
+  2021, 5 en 2022, 3 en 2023 y 1 en 2024. Es decir, se actualizaron después
+  de 2019. Uno de ellos, además, ya no tiene TUBERCULOSIS en su última
+  versión.
+- **Primera versión:** 29 de los 33 se recibieron por primera vez en 2019.
+  Los otros 4, antes: 2010, 2017 (2) y 2018. Están en los archivos de 2019
+  por una actualización de ese año, y después volvieron a actualizarse.
+- **`init_fda_dt` = `receivedate`:** coinciden exactamente (YYYYMMDD) en
+  los 150 casos. Es la confirmación empírica de que son el mismo campo.
+
+**Conclusión:** como el test filtraba por `receiptdate`, la explicación de
+NOTAS ("se actualizaron después de 2019 y openFDA solo tiene la última
+versión") es correcta. Solo corrijo el número: 33 casos, no 32 ni ~28. El
+conteo de ~28 de la primera tanda salía de la búsqueda por `generic_name`.
+
+Con `receivedate` contra `init_fda_dt` (punto 4) esos 29 casos de primera
+versión en 2019 deberían volver a coincidir. Los 4 con primera versión
+anterior a 2019 salen de los dos lados.
+
+## 3. `date_field = "init_fda_dt"`
+
+- **Nueva opción:** `date_field = "init_fda_dt"`, la fecha en que la FDA
+  recibió la primera versión del caso. Se lee de la versión que eligió la
+  deduplicación, como las otras fechas. LAERS no tiene ese campo, así que
+  allí cuenta como fecha faltante (se informa, no se descarta en silencio).
+- **Fixtures:** antes `init_fda_dt` copiaba el `fda_dt` de cada versión.
+  Ahora es el `fda_dt` de la primera versión del caso, como en el dato
+  real. Ningún conteo existente cambió.
+- **Test nuevo:** el caso 1001 (primera versión en 2012Q4, versión elegida
+  de 2019Q1) entra con `init_fda_dt` en 2012Q4 y no con `fda_dt`. En los
+  fixtures, el período 2012Q4 da N = 5 con `init_fda_dt` y N = 4 con
+  `fda_dt`.
+
+## 4. Test lento con `init_fda_dt` contra `receivedate`: PASA
+
+- **Configuración:** la misma de antes, salvo las fechas. openFDA filtra por
+  `receivedate:[20190101 TO 20191231]` y ASCII por
+  `date_field = "init_fda_dt"`, período 2019. Siguen igual: principio
+  activo de los dos lados, todos los roles, regla FDA y tolerancia de
+  ±15 %.
+
+| | ASCII | openFDA | ASCII / openFDA |
+|---|--:|--:|--:|
+| a | 135 | 137 | 0,985 |
+| a+b | 15.724 | 16.617 | 0,946 |
+
+**Diferencia en `a`, caso por caso.** Crucé los `safetyreportid` de la
+consulta de openFDA con los CASEID de ASCII. Coinciden 134.
+
+Solo en openFDA (3):
+
+- **15976328:** está en una lista de eliminados de 2019 (ASCII lo saca),
+  pero openFDA lo sigue publicando, con la versión 2 de febrero de 2019.
+- **16872340** (primera versión recibida el 2019-10-01) y **16939086**
+  (2019-10-20): no aparecen en ningún archivo de 2019. Hipótesis, NO
+  verificada porque no bajé 2020Q1: su primera versión entró a un extracto
+  de 2020 por demora de procesamiento.
+
+Solo en ASCII (1):
+
+- **16030466:** en 2019 el PT era TUBERCULOSIS. Su versión 4 (recibida en
+  enero de 2023) lo cambió a "Disseminated tuberculosis", así que openFDA
+  ya no lo cuenta con el PT exacto.
+
+**Diferencia en `a+b` (−5,4 %):** no la desglosé caso por caso (son unos
+16.000). Las causas esperables son las mismas: casos recibidos a fines de
+2019 que se publicaron en extractos de 2020, actualizaciones posteriores
+que agregan infliximab, y diferencias en las listas de eliminados.
+Pregunta abierta: ¿vale la pena bajar 2020Q1–Q2 para confirmar la
+hipótesis de los extractos tardíos?
+
+- pytest: 262 pasados, 1 deseleccionado (el lento).
+- `pytest -m slow --run-slow`: 1 pasado.
+
+---
+
+# Verificación de los dos casos recibidos en octubre de 2019 (2026-12-06)
+
+## 1. Bajé 2020Q1–Q2: la hipótesis se confirma, con una precisión
+
+`faers_ascii_2020Q1.zip` y `faers_ascii_2020Q2.zip` se ingirieron sin
+filas rechazadas.
+
+| CASEID | Primera versión recibida (`init_fda_dt`) | Primer extracto donde aparece | Versiones en los extractos |
+|---|---|---|---|
+| 16872340 | 2019-10-01 | 2020Q1 | v3 (FDA_DT 2020-01-06) |
+| 16939086 | 2019-10-20 | 2020Q1 | v14 (2020-03-30), y v17 (2020-06-05) en 2020Q2 |
+
+- **Ninguna versión de estos casos está en un archivo de 2019.** Las
+  versiones 1–2 del primero y 1–13 del segundo no salieron en ningún
+  extracto.
+- **Las versiones de 2020 ya traen lo que cuenta openFDA:** infliximab como
+  PS y SS (INFLIXIMAB e INFLIXIMAB-DYYB, respectivamente) y el PT
+  Tuberculosis.
+- **No están en ninguna lista de eliminados** de 2019 ni de 2020Q1–Q2.
+
+**Precisión sobre la hipótesis:** no es que "su primera versión entró a un
+extracto de 2020". La primera versión no entró nunca. El caso se publicó
+por primera vez en 2020Q1, con una versión posterior.
+
+**Lo que dice la FDA.** `FAQs.pdf` del zip 2020Q1 (fechado 2020-04-29),
+FAQ 2:
+
+- "It is possible that a case being updated during a specific quarter to
+  add a subsequent version to the Case will not appear in the QDE output
+  for that particular quarter if it is not yet completed when the QDE
+  output files are prepared. This case will appear in a subsequent output,
+  most likely the following quarter."
+- "Another scenario may occur where a version 2 of a case may result in
+  not receiving a version 1 of the case. This would occur if version 1 is
+  both received and updated within a quarter. In that case, only the
+  latest, most current, version 2 will appear in the QDE extract."
+- "In exceptional circumstances, cases may not show up in the extract in
+  which they are expected. [...] In this situation the cases will show up
+  in the next QDE extract."
+
+Los dos casos encajan: se recibieron en 2019Q4, se estaban actualizando al
+preparar ese extracto y salieron en el siguiente (2020Q1), solo con la
+versión más reciente.
+
+**La misma FAQ confirma la equivalencia de fechas que usa el test:** "users
+can search for when the initial version of a case was received by FDA by
+using the <receivedate> XML tag or the INIT_FDA_DATE ASCII field. The
+<receiptdate> XML tag or the FDA_RCVD_DATE field in ASCII contains the FDA
+received date of the individual Case."
+
+**Consecuencia para estudios por fecha de primera recepción:** un período
+que termina en un trimestre T necesita cargar también el extracto T+1, o se
+pierden los casos recibidos en T que la FDA publicó tarde. El test lento no
+lo hace (carga solo 2019Q1–Q4) y lo dejo así: ±15 % lo absorbe y el pedido
+era el mismo año de los dos lados.
+
+**Pregunta abierta:** ¿agregamos un aviso cuando `date_field =
+"init_fda_dt"` y el rango cargado termina en el último trimestre del
+período?
+
+- Datos: 2020Q1–Q2 quedan en el directorio de datos, fuera del repo, junto
+  a 2019.
+
+## 2. Advertencia del README: desglose final, que suma 150
+
+Recalculé el desglose de los 150 casos (fecha de la versión más reciente:
+`receiptdate` contra `fda_dt`) con categorías excluyentes, en este orden:
+
+| Categoría | Casos |
+|---|--:|
+| `receiptdate` 2019 + TB + `generic_name` infliximab (los cuenta openFDA) | 75 |
+| `receiptdate` 2019 + TB + `activesubstancename` infliximab, sin `generic_name` | 42 |
+| `receiptdate` posterior a 2019 (5 de ellos, además, sin `generic_name`) | 33 |
+| **Total** | **150** |
+
+- El total de openFDA es 76. El caso que no está entre los 150 es
+  **15976328**, que figura en una lista de eliminados de 2019.
+- La advertencia anterior decía "~47" y "~28". Esas cifras venían de una
+  consulta que clasificaba primero por armonización y no excluía bien las
+  categorías (y tenía 2 resultados ajenos a los 150). Ahora la advertencia
+  aclara qué campo de fecha usa cada comparación y cita la comparación
+  equivalente: 135 contra 137.
+
+## Aviso de publicación tardía con `date_field = "init_fda_dt"`
+
+Decisión del usuario: avisar, sin cargar el trimestre siguiente.
+
+- **Cuándo avisa:** con `date_field = "init_fda_dt"` y el último trimestre
+  cargado igual al último del período, o anterior. El aviso va a
+  `details.warnings`, al reporte Markdown (como "Aviso") y a la consola.
+  Cita la FAQ 2 y dice qué trimestre habría que cargar.
+- **Estimación**, en `details.late_publication`, con los trimestres
+  cargados solamente:
+  - para cada trimestre Q anterior al último se cuentan los casos de FAERS
+    con INIT_FDA_DT en Q que aparecen por primera vez en Q (a tiempo) y en
+    Q+1 (tarde);
+  - estimado = a tiempo en el último trimestre × tarde / a tiempo.
+- **Límites de la estimación:**
+  - es de casos de todo FAERS, antes de filtros, no por celda;
+  - subestima, porque no cuenta los que salen dos o más trimestres
+    después;
+  - con un solo trimestre cargado no hay estimación: queda solo el aviso.
+
+**Sobre 2019** (infliximab + TB, configuración del test lento):
+
+- 6,06 % de los casos recibidos en 2019Q1–Q3 salió un trimestre tarde. Para
+  2019Q4 estima unos **20.804** casos.
+- Contraste, cargando también 2020Q1: N pasa de 1.409.225 a 1.425.640
+  (+16.415 netos) y `a`, de 135 a **137**, que son los dos casos de octubre
+  de 2019 (16872340 y 16939086).
+- El neto real es menor que la estimación porque la versión de 2020Q1 de
+  algunos casos cambia o los saca del período. El orden de magnitud
+  coincide.
+
+- pytest: 268 pasados, 1 deseleccionado. Son 6 tests nuevos: aviso sí y
+  no, sin aviso con otras fechas, que no carga el trimestre siguiente,
+  estimación con datos armados a mano y caso sin estimación posible.

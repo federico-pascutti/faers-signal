@@ -243,3 +243,75 @@ def write_ranking_csv(ranking: Sequence[dict], path: str | Path) -> Path:
         writer.writeheader()
         writer.writerows(ranking)
     return path
+
+
+# --------------------------------------------------------------------------
+# Estudio sobre archivos trimestrales
+# --------------------------------------------------------------------------
+
+def _detail(d: dict | None) -> str:
+    if not d:
+        return ""
+    keep = {k: v for k, v in d.items() if k not in ("quarters", "factors", "rule", "merge_laers_faers")}
+    return "; ".join(f"{k}={v}" for k, v in keep.items())
+
+
+def format_study(res) -> str:
+    """Reporte Markdown de un StudyResult (quarterly/study.py)."""
+    cfg = res.config
+    rec = res.provenance or {}
+    lines = [
+        f"## {cfg.label or '+'.join(cfg.drug_names)} — {'+'.join(cfg.event_pts)}",
+        "",
+        f"Archivos trimestrales ASCII de FAERS, {cfg.quarters[0]}–{cfg.quarters[1]} · "
+        f"deduplicación: {cfg.dedup_rule} · eliminados: {cfg.deleted_cases} · "
+        f"roles: {', '.join(cfg.roles)} · comparador: "
+        + ("todo FAERS" if cfg.comparator == "all" else ", ".join(cfg.comparator)),
+        "",
+        "| Paso | Unidades | Excluidas | Detalle |",
+        "|---|--:|--:|---|",
+    ]
+    lines += [f"| {s['step']} | {s['units']:,} | {s['excluded']:,} | {_detail(s.get('detail'))} |"
+              for s in res.flow]
+    lines.append("")
+    for w in res.details.get("warnings", []):
+        lines += [f"> **Aviso:** {w}", ""]
+    if res.signal is not None:
+        lines.append(format_pair(res.signal))
+    else:
+        lines += [
+            "|               | evento | otro evento |",
+            "|---------------|-------:|------------:|",
+            f"| **droga**     | a = {res.a:,} | b = {res.b:,} |",
+            f"| **otra droga**| c = {res.c:,} | d = {res.d:,} |",
+            "",
+            f"Las métricas no se pueden calcular: {res.table_error}",
+        ]
+    if rec:
+        lines += ["", f"Hash de los datos de entrada: `{rec['data']['data_sha256'][:16]}…` · "
+                      f"hash de la configuración: `{rec['config_sha256'][:16]}…`"]
+    return "\n".join(lines)
+
+
+def write_study_markdown(res, path: str | Path) -> Path:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    parts = ["# Estudio sobre los archivos trimestrales de FAERS", "", DISCLAIMER, "",
+             f"Generado: {date.today().isoformat()}.", "", format_study(res)]
+    path.write_text("\n".join(parts) + "\n", encoding="utf-8")
+    return path
+
+
+def write_study_csv(res, path: str | Path) -> Path:
+    from .quarterly.study import metrics_row
+
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    row = metrics_row(res)
+    row["data_sha256"] = res.provenance["data"]["data_sha256"] if res.provenance else None
+    row["config_sha256"] = res.provenance["config_sha256"] if res.provenance else None
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(row))
+        writer.writeheader()
+        writer.writerow(row)
+    return path
