@@ -7,8 +7,10 @@
 # faers-signal
 
 Detector de señales de desproporcionalidad sobre **FAERS** (FDA Adverse Event
-Reporting System), consultado a través de la API pública de
-[openFDA](https://open.fda.gov/apis/drug/event/).
+Reporting System). Tiene dos fuentes de datos: la API pública de
+[openFDA](https://open.fda.gov/apis/drug/event/) y los **archivos trimestrales
+ASCII** de la FDA, que son los que usa la mayoría de los estudios publicados
+(ver [Archivos trimestrales de FAERS](#archivos-trimestrales-de-faers-ascii)).
 
 **La tesis del proyecto:** el PRR de un mismo par droga-evento cambia mucho
 según tres decisiones del analista: el rol de la droga, la composición de la
@@ -175,6 +177,40 @@ anti-TNF son 1,6 millones, alrededor de una hora con API key. Los tests de
 fijan este comportamiento. Si openFDA cambiara la indexación, fallarían, y
 habría que ir a mirar.
 
+> [!WARNING]
+> **La búsqueda por nombre genérico de openFDA también puede perder casos.**
+> Este repo busca la droga en `patient.drug.openfda.generic_name`, un campo
+> que solo existe si openFDA pudo armonizar el producto contra el SPL de
+> EE. UU.
+>
+> Ejemplo medido: infliximab + tuberculosis en 2019, en cualquier rol, por
+> la **fecha de la versión más reciente** de cada caso (`receiptdate` en
+> openFDA, `fda_dt` en los archivos trimestrales). openFDA cuenta **76**
+> casos; los archivos trimestrales de la FDA, **150**. Los 150 se buscaron
+> uno por uno en openFDA:
+>
+> - **75** coinciden con la búsqueda por `generic_name`;
+> - **42** tienen la tuberculosis, un `receiptdate` de 2019 e infliximab
+>   como principio activo (`activesubstancename`), pero ningún
+>   `generic_name`. El producto está informado con un nombre que no figura
+>   en el SPL de EE. UU. (`INFLIXIMAB, RECOMBINANT`, `REVELLEX`, `REMSIMA`,
+>   `BIO-MANGUINHOS INFLIXIMABE`);
+> - **33** se actualizaron después de 2019 (`receiptdate` de 2020 a 2024).
+>   openFDA solo guarda la última versión de cada caso, así que quedan
+>   fuera del año. Por eso no cuentan, tengan o no `generic_name`.
+>
+> El caso 76 de openFDA está en una lista de casos eliminados de 2019; por
+> eso los archivos trimestrales no lo cuentan.
+>
+> Si se compara lo mismo de los dos lados, las fuentes coinciden: principio
+> activo y **fecha de la primera versión** (`receivedate` en openFDA,
+> `init_fda_dt` en los archivos trimestrales) dan **137** casos en openFDA
+> y **135** en los archivos trimestrales. Ver
+> [Comparación con openFDA](#comparación-con-openfda).
+>
+> Las cifras de openFDA de este README no se recalcularon: pueden subcontar
+> los productos que openFDA no armoniza. Detalle en NOTAS.md.
+
 ## Qué hace
 
 Dado un par droga-evento (o una droga y sus N eventos más reportados):
@@ -326,7 +362,21 @@ descarta.
 ```bash
 pytest                      # sin red: usa las fixtures de tests/fixtures/openfda/
 pytest --refresh-fixtures   # vuelve a consultar la API real y sobrescribe las fixtures
+pytest -m slow --run-slow   # tests lentos con red y datos reales (fuera de CI)
 ```
+
+Los tests de los archivos trimestrales corren contra zips **sintéticos**
+generados en cada sesión ([`tests/quarterly_fixtures.py`](tests/quarterly_fixtures.py)):
+nunca se bajan datos reales en CI. Esos zips imitan las mañas de los
+archivos reales y cubren:
+
+- columnas con nombres variables;
+- un caso con tres versiones en trimestres distintos;
+- casos eliminados;
+- la transición LAERS/FAERS;
+- el filtro por rol;
+- un test de especificidad: cambiar el rol solo mueve casos entre la fila
+  de la droga y la de otra droga, y deja iguales N, `a+c` y el flujo.
 
 **Las fixtures son una foto de openFDA del 2026-12-04.** FAERS se actualiza
 cada trimestre. Si se regeneran, los números cambian, y algunos tests de
@@ -353,6 +403,184 @@ explícita, y que el PRR de infliximab supera más de 3 veces al de etanercept.
 Los valores de referencia de los AINEs coinciden con el conteo en **cualquier
 rol**. Contando solo como sospechosa (3,78; 10,73; 7,43) quedarían los tres
 fuera del ±20 %. Por eso esos tests fijan `drug_role="any"` explícitamente.
+
+## Archivos trimestrales de FAERS (ASCII)
+
+La FDA publica FAERS cada trimestre como archivos ASCII delimitados por `$`
+(*FAERS Quarterly Data Extract*). Este repo los baja, los normaliza y calcula
+la tabla 2x2 con todas las decisiones del analista declaradas en un archivo
+de configuración. El objetivo es poder reproducir estudios publicados, que
+casi siempre parten de estos archivos y no de openFDA.
+
+```bash
+export FAERS_DATA_DIR=~/datos/faers        # FUERA del repo (default ~/.local/share/faers-signal/quarterly)
+faers-signal quarterly-download --from 2014Q3 --to 2023Q4   # idempotente
+faers-signal quarterly-ingest   --from 2014Q3 --to 2023Q4   # zip -> Parquet
+faers-signal quarterly-verify                               # tamaños y sha256 del manifiesto
+faers-signal quarterly-study --config estudio.toml          # tabla 2x2 + métricas + registro
+faers-signal quarterly-study --replay salida/estudio.run.json
+```
+
+Son varios GB. El directorio de datos no puede estar dentro del repo (el
+comando lo rechaza), y los zip y Parquet están igual en `.gitignore`.
+
+### Descarga e ingesta
+
+- **Descarga.** Los links salen de la
+  [página oficial](https://fis.fda.gov/extensions/FPD-QDE-FAERS/FPD-QDE-FAERS.html),
+  porque la mayúscula de la Q cambia entre trimestres
+  (`faers_ascii_2026q3.zip`, `faers_ascii_2024Q4.zip`, `aers_ascii_2004q1.zip`).
+  `manifest.json` guarda por zip el trimestre, la URL, el tamaño y el
+  sha256. Un zip que ya está y coincide con el manifiesto no se vuelve a
+  bajar.
+- **Ingesta.** Cada tabla (DEMO, DRUG, REAC obligatorias; OUTC, RPSR, THER,
+  INDI si están) pasa a Parquet con nombres de columna canónicos. Las
+  diferencias entre trimestres que se normalizan:
+  - LAERS (hasta 2012Q3) usa `ISR`/`CASE`; FAERS, `PRIMARYID`/`CASEID`/`CASEVERSION`;
+  - las mayúsculas cambian entre trimestres;
+  - `GNDR_COD` pasó a llamarse `SEX`;
+  - 2012Q4 trae `outc_code`, `lot_nbr`, ` rept_dt` con un espacio y un BOM;
+  - `PROD_AI` existe desde 2014Q3.
+- **Filas irregulares.** Ninguna se descarta en silencio. Las filas de
+  LAERS terminan con un `$` de más, y hay campos de texto partidos en dos
+  líneas: las dos cosas se reparan y se cuentan. Una fila que no cierra con
+  el número de columnas se rechaza, se cuenta y se guarda como muestra en
+  `ingest.json`. Lo mismo pasa con cualquier `.txt` del zip que no se
+  reconozca.
+- **Listas de casos eliminados.** Existen desde 2019Q1. Los nombres
+  reales varían: `deleted/ADR19Q1DeletedCases.txt`,
+  `deleted/AllDeletedCases.txt` (acumulativa, solo en 2019Q1) y
+  `Deleted/DELETE26Q3.txt`. Se leen todas.
+
+### Configuración del estudio
+
+Plantilla comentada: [`ejemplos/estudio_trimestral.toml`](ejemplos/estudio_trimestral.toml).
+
+| Clave | Valores | Por defecto |
+|---|---|---|
+| `quarters` | `["2014Q3", "2023Q4"]`: los archivos que se cargan | obligatoria |
+| `dedup_rule` | `none`, `fda`, `latest_primaryid` | `fda` |
+| `deleted_cases` | `range_end`, `all_downloaded`, `ignore` | `range_end` (`ignore` con `none`) |
+| `merge_laers_faers` | ¿el `CASE` de LAERS y el `CASEID` de FAERS son el mismo caso? | `false` |
+| `date_field` | `quarter`, `fda_dt`, `init_fda_dt`, `event_dt` | `quarter` |
+| `period` | `["2019-01-01", "2019-12-31"]`, solo con `fda_dt`/`init_fda_dt`/`event_dt` | los límites de `quarters` |
+| `roles` | `PS`, `SS`, `C`, `I` (y `DN` desde 2024Q4) | obligatoria |
+| `event_pts` | lista de Preferred Terms de MedDRA | obligatoria |
+| `drug_names` | principios activos y/o marcas | obligatoria |
+| `drug_match` | `exact`, `contains` (subcadena del nombre normalizado) | `exact` |
+| `drug_fields` | `prod_ai_then_drugname`, `both` | `prod_ai_then_drugname` |
+| `include_combinations` | ¿cuenta `NAPROXEN\ESOMEPRAZOLE` como naproxeno? | `true` |
+| `comparator` | `"all"` o una lista de drogas activas | `"all"` |
+| `comparator_roles` | roles del comparador | los mismos `roles` |
+| `excluded_role_cases` | droga solo en un rol excluido: `comparator` (va a "otra droga") o `exclude` | `comparator` |
+| `[filters]` | `country` (+ `country_field`), `reporter`, `sex`, `age_years` | sin filtros |
+
+Lo que conviene saber de cada decisión:
+
+- **Deduplicación `fda`.** Por cada `CASEID`, la versión con mayor
+  `CASEVERSION`. Si empatan, la de mayor `FDA_DT`; después, la de mayor
+  `PRIMARYID`; por último, la del trimestre más reciente, que cubre la misma
+  versión publicada en dos extractos (FAQ 29 de la FDA). **LAERS no tiene
+  `CASEVERSION`**: allí la regla queda en mayor `FDA_DT` y luego mayor
+  `ISR`. Con `none`, la unidad de conteo es el reporte (cada versión de cada
+  trimestre); con las otras reglas, el caso.
+- **Eliminados `range_end`.** Se aplican las listas publicadas hasta el
+  último trimestre del rango: las que tenía quien analizó ese período. Para
+  un rango 2020Q1–2020Q4 hacen falta también las de 2019, y si no están
+  bajadas el cálculo lo dice. Son `CASEID` de FAERS: no se aplican a casos
+  de LAERS, salvo con `merge_laers_faers`.
+- **LAERS y FAERS.** La documentación de la FDA no dice que un caso de
+  LAERS conserve su número en FAERS: por eso `merge_laers_faers` es
+  opcional y está apagado. Hay evidencia empírica a favor, pero no es
+  documentación: 13.021 `CASE` de LAERS 2012Q3 reaparecen como `CASEID` en
+  FAERS 2012Q4, con la misma edad, el mismo sexo y la misma fecha de evento
+  en las muestras revisadas. Las numeraciones se superponen igual: 4.732
+  ISR de 2012Q3 también coinciden con algún `CASEID` de 2012Q4. Detalle en
+  NOTAS.md.
+- **Droga.** Se compara el nombre normalizado (mayúsculas, espacios
+  colapsados, sin punto final). Se usa `PROD_AI` cuando existe y `DRUGNAME`
+  si no. **`PROD_AI` no existe antes de 2014Q3**, así que en esos
+  trimestres todo depende de `DRUGNAME`. El resultado informa cuántos casos
+  coincidieron por cada campo. Una marca casi nunca está en `PROD_AI`: si
+  `drug_names` trae marcas, usá `drug_fields = "both"`.
+- **Rol exacto.** Cuenta la fila de DRUG que coincide en nombre, con *su*
+  `ROLE_COD`: es justo lo que openFDA no permite (ver
+  [El filtro de rol de openFDA falla en silencio](#el-filtro-de-rol-de-openfda-falla-en-silencio)).
+- **Qué fecha define el período.** Se lee siempre de la versión que eligió
+  la deduplicación:
+  - `fda_dt`: cuándo recibió la FDA esa versión. Equivale a `receiptdate`
+    de openFDA cuando la versión elegida es la última que existe;
+  - `init_fda_dt`: cuándo recibió la FDA la primera versión del caso.
+    Equivale a `receivedate` de openFDA: en 150 casos de 2019 coincidieron
+    al día. LAERS no la tiene y allí cuenta como fecha faltante;
+    **Ojo:** la FDA puede publicar un caso en el extracto siguiente al de
+    su recepción (FAQ 2). Si el último trimestre cargado es el último del
+    período, el cálculo avisa y estima cuántos casos podrían faltar, con
+    la proporción de casos publicados un trimestre tarde en los trimestres
+    cargados. No carga el trimestre siguiente: para incluirlos, sumalo a
+    `quarters`;
+  - `event_dt`: fecha del evento adverso.
+- **Fechas.** Con `date_field = "event_dt"`, `"fda_dt"` o `"init_fda_dt"`, las fechas
+  parciales (`YYYYMM`, `YYYY`) se ubican en su primer día. Los casos sin
+  fecha o con una fecha inválida se cuentan y se informan.
+- **Filtros.** Un valor faltante en un campo filtrado excluye la unidad, y
+  se informa cuántas fueron. Con `country`, dos cosas de LAERS:
+  - no tiene `OCCR_COUNTRY`: con ese campo, todos sus casos cuentan como
+    faltantes;
+  - su `REPORTER_COUNTRY` trae nombres completos (`UNITED STATES`). Al
+    calcular, se convierten a códigos ISO 3166-1 (`US`) con una tabla
+    versionada en el repo,
+    [`src/faers_signal/data/laers_countries.toml`](src/faers_signal/data/laers_countries.toml).
+    El Parquet no se toca y el valor original queda en
+    `reporter_country_original`. Los nombres sin equivalencia (en 2012Q3,
+    solo `European Union`) conservan el nombre y se informan en
+    `details.laers_country_map.unmapped`. El sha256 de la tabla queda en el
+    registro de cada cálculo.
+
+### Trazabilidad
+
+Cada cálculo escribe `<nombre>.csv`, `<nombre>.md` y `<nombre>.run.json`. El
+registro guarda:
+
+- la configuración resuelta, con todos los valores por defecto aplicados, y
+  su sha256;
+- por trimestre usado, el zip, su sha256 y la versión del lector, resumidos
+  en un `data_sha256`;
+- el commit de git;
+- el flujo de unidades: cuántas entraron y cuántas salieron en cada paso,
+  con el motivo (deduplicación, eliminados, período, cada filtro, rol
+  excluido, sin comparador).
+
+`--replay` vuelve a correr el cálculo. Falla si cambió un zip, la versión
+del lector o los conteos.
+
+### Comparación con openFDA
+
+`tests/test_quarterly_vs_openfda.py` es un test lento y opcional, fuera de
+CI (`pytest -m slow --run-slow`). Compara infliximab + tuberculosis en 2019:
+
+- **Droga:** por principio activo de los dos lados (`activesubstancename`
+  en openFDA, `drug_fields = "both"` en ASCII).
+- **Período:** la fecha en que la FDA recibió la **primera** versión del
+  caso: `receivedate` en openFDA, `init_fda_dt` en ASCII. Las dos fechas
+  coincidieron al día en los 150 casos revisados a mano.
+- **Tolerancia:** ±15 %, **elegida por este proyecto, sin respaldo
+  bibliográfico**.
+
+**Pasa:**
+
+| | ASCII | openFDA | Diferencia |
+|---|--:|--:|--:|
+| a | 135 | 137 | −1,5 % |
+| a+b | 15.724 | 16.617 | −5,4 % |
+
+La diferencia en `a` está explicada caso por caso: 3 casos solo en openFDA
+y 1 solo en ASCII (detalle en NOTAS.md). Viene de que openFDA mira la
+versión de cada caso a hoy, y el ASCII de 2019, la de 2019.
+
+Antes el test comparaba la fecha de la versión más reciente (`receiptdate`
+contra `fda_dt`) y fallaba, 150 contra 118: 33 casos se habían actualizado
+después de 2019.
 
 ## Las estadísticas, en lenguaje llano
 
@@ -395,8 +623,9 @@ en el escenario pesimista el evento se reporta más de lo esperado.
 
 ## Limitaciones
 
-Además de lo del recuadro: se cuentan reportes, no pacientes, y openFDA no
-deduplica casos; por defecto una droga cuenta en cualquier rol (ver
+Además de lo del recuadro: con openFDA se cuentan reportes, no pacientes, y
+openFDA no deduplica casos (los archivos trimestrales sí, con la regla que se
+declare); por defecto una droga cuenta en cualquier rol (ver
 "Sensibilidad"); solo se reconocen las drogas que openFDA pudo normalizar a un
 nombre genérico; la búsqueda por nombre incluye combinaciones (por ejemplo,
 "naproxen" incluye naproxeno + esomeprazol); y los resultados cambian con
@@ -405,34 +634,19 @@ cada decisión.
 
 ## Trabajo futuro
 
-**Archivos trimestrales de FAERS: el eje de rol exacto a escala completa.**
-La FDA publica FAERS cada trimestre como archivos ASCII delimitados
-(*FAERS Quarterly Data Extract Files*). Son la fuente de la mayoría de los
-estudios publicados y resuelven el problema central de este repo:
+Los archivos trimestrales ya están implementados (ver arriba). Pendientes:
 
-- En la tabla `DRUG`, cada droga de cada reporte tiene su propio rol
-  (`role_cod`: PS sospechosa primaria, SS sospechosa secundaria,
-  C concomitante, I interactuante). Contar "solo como sospechosa" pasa a ser
-  un filtro por fila, sin recorrer reportes por la API. Además permite
-  distinguir sospechosa primaria de secundaria, algo que openFDA no ofrece.
-- Con los datos en local, el eje de rol se mide para **cualquier** droga y
-  clase, no solo para las que entran en una corrida de una hora. También se
-  puede cruzar con los otros dos ejes.
-- Permite **deduplicar** por `caseid`, quedándose con la última versión de
-  cada caso; openFDA cuenta reportes, no casos.
-- La tabla `INDI` trae la indicación de cada droga, que es lo que hace falta
-  para tratar la confusión por indicación (por ejemplo, `CROHN^S DISEASE` en
-  el top-N de infliximab).
-
-El costo: los nombres de droga vienen como texto libre (`drugname`,
-`prod_ai`) y hay que normalizarlos a un genérico, algo que openFDA ya hace;
-hay que manejar el cambio de formato de AERS a FAERS (2012); y el volumen es de
-varios GB. Sería una segunda fuente de datos, no un reemplazo: openFDA sigue
-siendo la vía rápida para el rol "cualquiera".
-
-Otros pendientes (detalle en [NOTAS.md](NOTAS.md)): el enmascaramiento como
-cuarto eje, una capa de indicación para el top-N, y una capa de plausibilidad
-mecanística por definir.
+- **Cruzar los ejes de sensibilidad con los archivos trimestrales.** El rol
+  exacto ya es un filtro por fila; falta medir el eje de rol para cualquier
+  droga y clase, y cruzarlo con los de clase y términos.
+- **Capa de indicación.** La tabla `INDI` ya se ingiere. Falta usarla para
+  tratar la confusión por indicación (por ejemplo, `CROHN^S DISEASE` en el
+  top-N de infliximab).
+- **Normalización de nombres de droga.** Hoy se compara texto normalizado
+  de `PROD_AI`/`DRUGNAME`. Un diccionario (RxNorm) haría que las listas de
+  nombres dependan menos del analista.
+- Otros pendientes (detalle en [NOTAS.md](NOTAS.md)): el enmascaramiento
+  como cuarto eje y una capa de plausibilidad mecanística por definir.
 
 ## Referencias
 
