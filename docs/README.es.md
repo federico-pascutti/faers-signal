@@ -170,10 +170,10 @@ y nada se lo avisa.
 **Cómo lo resuelve este repo.** `--drug-role suspect` no usa esa consulta.
 Recorre los reportes y, para cada uno, busca la entrada de *nuestra* droga y
 mira *su* rol (`classify_report` en
-[`openfda.py`](src/faers_signal/openfda.py)). Es exacto, pero hay que
+[`openfda.py`](../src/faers_signal/openfda.py)). Es exacto, pero hay que
 recorrer todos los reportes de la droga (~29 KB cada uno): para la clase
 anti-TNF son 1,6 millones, alrededor de una hora con API key. Los tests de
-[`tests/test_drugcharacterization.py`](tests/test_drugcharacterization.py)
+[`tests/test_drugcharacterization.py`](../tests/test_drugcharacterization.py)
 fijan este comportamiento. Si openFDA cambiara la indexación, fallarían, y
 habría que ir a mirar.
 
@@ -239,14 +239,14 @@ Dado un par droga-evento (o una droga y sus N eventos más reportados):
 
 La droga puede ser un nombre genérico (`ibuprofen`), varios separados por coma
 (`ibuprofen,naproxen`) o una clase predefinida (`nsaids`, `tnf_inhibitors`;
-ver [`groups.py`](src/faers_signal/groups.py)). El evento es un *Preferred Term*
+ver [`groups.py`](../src/faers_signal/groups.py)). El evento es un *Preferred Term*
 de MedDRA en inglés (`MELAENA`, `GASTRIC ULCER`) o el nombre de un grupo de
 términos.
 
 ### Grupos de términos de evento
 
 Los grupos están en
-[`src/faers_signal/data/event_groups.toml`](src/faers_signal/data/event_groups.toml):
+[`src/faers_signal/data/event_groups.toml`](../src/faers_signal/data/event_groups.toml):
 `tuberculosis_all` (15 PT), `gi_haemorrhage` (13 PT) y `gastric_ulcer` (5 PT).
 **Son listas de este proyecto, no SMQ de MedDRA** (las SMQ son licenciadas).
 Cada una dice explícitamente qué términos incluye y cuáles se excluyeron a
@@ -258,7 +258,7 @@ propósito y por qué (por ejemplo, los tests de tamizaje de tuberculosis o
 `--top N` devuelve por defecto los N eventos **clínicos** más reportados. Los
 términos que no describen un evento adverso se excluyen del ranking. Son 22,
 listados explícitamente en
-[`src/faers_signal/nonclinical.py`](src/faers_signal/nonclinical.py), en
+[`src/faers_signal/nonclinical.py`](../src/faers_signal/nonclinical.py), en
 cuatro categorías:
 
 - **uso del producto:** `OFF LABEL USE`, `PRODUCT USE ISSUE`,
@@ -366,7 +366,7 @@ pytest -m slow --run-slow   # tests lentos con red y datos reales (fuera de CI)
 ```
 
 Los tests de los archivos trimestrales corren contra zips **sintéticos**
-generados en cada sesión ([`tests/quarterly_fixtures.py`](tests/quarterly_fixtures.py)):
+generados en cada sesión ([`tests/quarterly_fixtures.py`](../tests/quarterly_fixtures.py)):
 nunca se bajan datos reales en CI. Esos zips imitan las mañas de los
 archivos reales y cubren:
 
@@ -454,7 +454,7 @@ comando lo rechaza), y los zip y Parquet están igual en `.gitignore`.
 
 ### Configuración del estudio
 
-Plantilla comentada: [`ejemplos/estudio_trimestral.toml`](ejemplos/estudio_trimestral.toml).
+Plantilla comentada: [`ejemplos/estudio_trimestral.toml`](../ejemplos/estudio_trimestral.toml).
 
 | Clave | Valores | Por defecto |
 |---|---|---|
@@ -530,7 +530,7 @@ Lo que conviene saber de cada decisión:
   - su `REPORTER_COUNTRY` trae nombres completos (`UNITED STATES`). Al
     calcular, se convierten a códigos ISO 3166-1 (`US`) con una tabla
     versionada en el repo,
-    [`src/faers_signal/data/laers_countries.toml`](src/faers_signal/data/laers_countries.toml).
+    [`src/faers_signal/data/laers_countries.toml`](../src/faers_signal/data/laers_countries.toml).
     El Parquet no se toca y el valor original queda en
     `reporter_country_original`. Los nombres sin equivalencia (en 2012Q3,
     solo `European Union`) conservan el nombre y se informan en
