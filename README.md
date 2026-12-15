@@ -13,8 +13,8 @@ is on making each analyst decision explicit, configurable and traceable. It
 is not a new tool and it does not report a discovery. For real analyses, use
 the established tools listed under [Related work](#related-work).
 
-*Language note: this README is in English. Code comments, docstrings, CLI
-messages and the design notes in [NOTAS.md](NOTAS.md) are in Spanish. The
+*Language note: this README and [docs/DECISIONS.md](docs/DECISIONS.md) are
+in English. Code comments, docstrings and CLI messages are in Spanish. The
 original Spanish README is kept in [docs/README.es.md](docs/README.es.md).*
 
 The project computes disproportionality statistics on FAERS. It has two
@@ -273,7 +273,7 @@ someone would need to look.
 >
 > This is one pair, not a general estimate. The openFDA figures in this
 > README were not recalculated: they may undercount products that openFDA
-> does not harmonize. Details in [NOTAS.md](NOTAS.md).
+> does not harmonize. Details in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## What it does
 
@@ -559,7 +559,7 @@ What to know about each decision:
   13,021 LAERS `CASE` numbers from 2012Q3 reappear as `CASEID` in FAERS
   2012Q4, with the same age, sex and event date in the samples reviewed. The
   numberings overlap anyway: 4,732 ISRs from 2012Q3 also match some 2012Q4
-  `CASEID`. Details in [NOTAS.md](NOTAS.md).
+  `CASEID`. Details in [docs/DECISIONS.md](docs/DECISIONS.md).
 - **Drug.** The normalized name is compared (upper case, collapsed spaces,
   no trailing period). `PROD_AI` is used when present and `DRUGNAME`
   otherwise. **`PROD_AI` does not exist before 2014Q3**, so in those quarters
@@ -639,7 +639,7 @@ version or the counts changed.
 | a+b | 15,724 | 16,617 | −5.4% |
 
 The difference in `a` is explained case by case: 3 cases only in openFDA and
-1 only in ASCII (details in [NOTAS.md](NOTAS.md)). It
+1 only in ASCII (details in [docs/DECISIONS.md](docs/DECISIONS.md)). It
 comes from openFDA looking at each case's version as of today, and the 2019
 ASCII files at the 2019 version.
 
@@ -696,7 +696,7 @@ declared rule); by default a drug counts in any role (see "Sensitivity
 results"); only drugs that openFDA could normalize to a generic name are
 recognized; the name search includes combinations (for example, "naproxen"
 includes naproxen + esomeprazole); and results change with every quarterly
-FAERS update. See [NOTAS.md](NOTAS.md) for the details of
+FAERS update. See [docs/DECISIONS.md](docs/DECISIONS.md) for the details of
 each decision.
 
 ## Related work
@@ -755,7 +755,7 @@ The quarterly files are already implemented (see above). Pending:
 - **Drug-name normalization.** Today the normalized text of
   `PROD_AI`/`DRUGNAME` is compared. A dictionary (RxNorm) would make the name
   lists depend less on the analyst.
-- Other pending items (details in [NOTAS.md](NOTAS.md)):
+- Other pending items (details in [docs/DECISIONS.md](docs/DECISIONS.md)):
   masking as a fourth axis, and a mechanistic-plausibility layer still to be
   defined.
 

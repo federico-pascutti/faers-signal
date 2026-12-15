@@ -629,7 +629,7 @@ declare); por defecto una droga cuenta en cualquier rol (ver
 "Sensibilidad"); solo se reconocen las drogas que openFDA pudo normalizar a un
 nombre genérico; la búsqueda por nombre incluye combinaciones (por ejemplo,
 "naproxen" incluye naproxeno + esomeprazol); y los resultados cambian con
-cada actualización trimestral de FAERS. Ver [NOTAS.md](NOTAS.md) para el detalle de
+cada actualización trimestral de FAERS. Ver [DECISIONS.md](DECISIONS.md) para el detalle de
 cada decisión.
 
 ## Trabajo futuro
@@ -645,7 +645,7 @@ Los archivos trimestrales ya están implementados (ver arriba). Pendientes:
 - **Normalización de nombres de droga.** Hoy se compara texto normalizado
   de `PROD_AI`/`DRUGNAME`. Un diccionario (RxNorm) haría que las listas de
   nombres dependan menos del analista.
-- Otros pendientes (detalle en [NOTAS.md](NOTAS.md)): el enmascaramiento
+- Otros pendientes (detalle en [DECISIONS.md](DECISIONS.md)): el enmascaramiento
   como cuarto eje y una capa de plausibilidad mecanística por definir.
 
 ## Referencias
