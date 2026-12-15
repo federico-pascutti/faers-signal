@@ -710,8 +710,8 @@ Per drug (anti-TNF + TUBERCULOSIS, single PT):
   present only in an excluded role goes to "other drug", configurable; LAERS
   and FAERS numbers treated as the same case only if FDA documents it. I
   also added `date_field` and `drug_match = "contains"`.
-- **Blinding.** I did not analyse any pair from the separate study protocol
-  (semaglutide, GLP-1 agonists, finasteride, SGLT2 inhibitors). On real data
+- **Blinding.** I did not analyse any drug-event pair from a separate,
+  pre-registered study protocol. On real data
   I only ran: the ingestion of 2012Q3, 2012Q4, 2026Q3 and 2019Q1–Q4
   (structure and row counts), a comparison of LAERS/FAERS identifiers, and
   the slow infliximab + tuberculosis test (a pair already analysed in this
