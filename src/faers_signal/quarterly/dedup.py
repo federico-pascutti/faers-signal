@@ -33,7 +33,7 @@ LAERS y FAERS: ¿el mismo número es el mismo caso?
     La documentación de la FDA (ASC_NTS, tabla G) mapea el CAMPO CASE de
     LAERS al campo CASEID de FAERS, y la FAQ 7 dice que los datos de LAERS
     se transfirieron a FAERS. Pero en ningún documento se afirma que un caso
-    de LAERS conserve su número como CASEID en FAERS (ver NOTAS.md). Por
+    de LAERS conserve su número como CASEID en FAERS (ver docs/DECISIONS.md). Por
     eso es una opción, `merge_laers_faers`, apagada por defecto.
 
     Evidencia empírica a favor (no documental), en los zips de 2012Q3 y

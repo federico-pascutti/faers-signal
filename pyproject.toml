@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "faers-signal"
 version = "0.1.0"
-description = "Detección de señales de desproporcionalidad (PRR, ROR, chi², IC) sobre FAERS vía openFDA"
+description = "Disproportionality signal detection (PRR, ROR, chi-squared, IC) on FAERS via openFDA"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"

@@ -9,7 +9,7 @@ El rango se informa dos veces:
   - solo con los que tienen al menos `min_cases` casos (`ratio`, el titular).
 Un miembro con 6 casos tiene un PRR con un intervalo enorme; si define el
 mínimo, el cociente mide ruido más que composición. El piso por defecto (30)
-es una elección del proyecto, sin respaldo bibliográfico: ver NOTAS.md.
+es una elección del proyecto, sin respaldo bibliográfico: ver docs/DECISIONS.md.
 """
 
 from __future__ import annotations

@@ -4,12 +4,12 @@ Señales establecidas que el pipeline tiene que encontrar en FAERS, corriendo
 contra las fixtures de openFDA guardadas en disco (foto del 2026-12-04).
 
 Tolerancias (explícitas):
-  - AINEs (valores "~X" de la consigna original): X ± 20 % relativo. Los
+  - AINEs (valores de referencia aproximados, "~X"): X ± 20 % relativo. Los
     valores de referencia NO tienen fuente bibliográfica verificada y el
-    ±20 % es una elección del proyecto, no de la literatura (ver NOTAS.md).
-  - anti-TNF + tuberculosis: el rango 6,9–7,5 de la consigna original salió
-    del README de otro repo, no de un paper, y se eliminó. En su lugar hay
-    dos tests que afirman qué mide ESTE pipeline (ver abajo).
+    ±20 % es una elección del proyecto, no de la literatura (ver docs/DECISIONS.md).
+  - anti-TNF + tuberculosis: tuve un rango de referencia de 6,9–7,5, pero
+    salió del README de otro repo, no de un paper, así que lo eliminé. Elegí
+    reemplazarlo por dos tests que afirman qué mide ESTE pipeline (ver abajo).
 
 Todos los pares se calculan con drug_role="any" explícito.
 """
@@ -48,7 +48,7 @@ def test_prr_en_rango_de_literatura(openfda_client, group, event, lo, hi):
     assert lo <= r.prr.value <= hi, (
         f"{group} + {event}: PRR = {r.prr.value:.2f} "
         f"(IC95 {r.prr.lower:.2f}-{r.prr.upper:.2f}, a = {t.a}) "
-        f"fuera del rango esperado [{lo:.2f}, {hi:.2f}]. Ver NOTAS.md."
+        f"fuera del rango esperado [{lo:.2f}, {hi:.2f}]. Ver docs/DECISIONS.md."
     )
 
 

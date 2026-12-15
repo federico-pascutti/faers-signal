@@ -6,7 +6,7 @@ con una bandera y se listan en las salidas. `--include-non-clinical` los
 incluye en el análisis.
 
 Lista explícita y revisable; cada término se vio en rankings reales de
-openFDA o es una variante directa de uno que sí se vio. Ver README y NOTAS.
+openFDA o es una variante directa de uno que sí se vio. Ver README y docs/DECISIONS.md.
 """
 
 NON_CLINICAL_TERMS: dict[str, tuple[str, ...]] = {

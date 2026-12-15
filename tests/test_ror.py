@@ -52,9 +52,9 @@ def test_especificidad_aumentar_a_sube_ror():
 def test_especificidad_aumentar_d_cambia_ror():
     """Tipo 4: aumentar d (reportes sin droga ni evento) cambia el ROR.
 
-    NOTA: la consigna pedía además que aumentar d NO cambie el PRR. Eso es
-    algebraicamente falso: d aparece en el denominador c/(c+d) del PRR. Ver
-    NOTAS.md. Lo que sí vale, y testeamos, es que:
+    NOTA: consideré afirmar también que aumentar d NO cambia el PRR, y lo
+    descarté porque es algebraicamente falso: d aparece en el denominador
+    c/(c+d) del PRR. Ver docs/DECISIONS.md. Lo que sí vale, y testeamos, es que:
       - el ROR cambia en proporción exacta a d (ROR = a*d/(b*c) es lineal en d);
       - el PRR cambia mucho menos que el ROR cuando d >> c, porque c/(c+d)
         apenas se mueve.

@@ -13,7 +13,7 @@ Se compara lo mismo de los dos lados:
     principio activo que trae el propio reporte. NO `openfda.generic_name`,
     que solo existe si openFDA pudo armonizar el producto contra el SPL de
     EE. UU. En 2019 eso deja afuera ~47 de los 150 casos de este par (ver
-    NOTAS.md).
+    docs/DECISIONS.md).
   - ASCII: la subcadena INFLIXIMAB en PROD_AI o en DRUGNAME
     (`drug_fields = "both"`).
 - **Período: 2019, por la fecha en que la FDA recibió la PRIMERA versión.**
@@ -21,10 +21,10 @@ Se compara lo mismo de los dos lados:
     FDA", open.fda.gov/fields/drugevent.yaml).
   - ASCII: INIT_FDA_DT (`date_field = "init_fda_dt"`), cargando los
     archivos 2019Q1–2019Q4. En los 150 casos revisados a mano coincidió al
-    día con `receivedate` (NOTAS.md).
+    día con `receivedate` (docs/DECISIONS.md).
   Antes se comparaba la fecha de la versión más reciente (`receiptdate`
   contra FDA_DT). Fallaba porque openFDA tiene la última versión a HOY, y
-  33 casos se actualizaron después de 2019 (NOTAS.md).
+  33 casos se actualizaron después de 2019 (docs/DECISIONS.md).
 
 Lo que sigue sin ser igual (y la tolerancia tiene que absorber):
 
