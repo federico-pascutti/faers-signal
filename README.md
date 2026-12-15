@@ -10,7 +10,8 @@
 standard processing of FAERS (the FDA Adverse Event Reporting System), from
 both the public openFDA API and the FDA's quarterly ASCII files. The focus
 is on making each analyst decision explicit, configurable and traceable. It
-is not a new tool and it does not report a discovery.
+is not a new tool and it does not report a discovery. For real analyses, use
+the established tools listed under [Related work](#related-work).
 
 *Language note: this README is in English. Code comments, docstrings, CLI
 messages and the design notes in [NOTAS.md](NOTAS.md) are in Spanish. The
@@ -698,6 +699,44 @@ includes naproxen + esomeprazole); and results change with every quarterly
 FAERS update. See [NOTAS.md](NOTAS.md) for the details of
 each decision.
 
+## Related work
+
+Existing tools and resources, and what each one does:
+
+- **[`faers`](https://bioconductor.org/packages/faers/)** (Bioconductor,
+  R): downloads and parses the quarterly files, standardizes with MedDRA,
+  deduplicates, and computes ROR, PRR, chi-squared, BCPNN, shrinkage O/E,
+  Fisher's test and EBGM. Drug-name standardization with RxNorm: `TODO:
+  verify` (not stated in the package documentation I could read).
+- **[DiAna](https://github.com/fusarolimichele/DiAna_package)** (R) and the
+  **DiAna dictionary** (Fusaroli et al., *Drug Saf.* 2024): cleaned FAERS
+  quarters, and a mapping of free-text drug names to active ingredients and
+  ATC classes.
+- **[hypokrates](https://github.com/brunoescalhao/hypokrates)** (Python):
+  reads openFDA and the quarterly ASCII files, has a primary-suspect (PS)
+  filter, and compares the base PRR with the PS-only PRR. It also
+  cross-references other pharmacovigilance databases.
+- **OpenVigil FDA** (Böhm et al., *PLoS One* 2016): pharmacovigilance
+  analyses on openFDA data.
+- **Khaleel et al. (2022)**, "A Standardized Dataset of a Spontaneous
+  Adverse Event Reporting System": a deduplicated FAERS dataset (up to
+  September 2021) with drug names standardized to RxNorm.
+- **READUS-PV** (Fusaroli et al., *Drug Saf.* 2024;
+  doi:10.1007/s40264-024-01421-9): a guideline for reporting
+  disproportionality analyses.
+- **Vibration of effects** (Patel, Burford and Ioannidis, *J Clin
+  Epidemiol* 2015) and **masking** (Maignen et al., *Pharmacoepidemiol Drug
+  Saf* 2014): the phenomena this repo measures on concrete pairs, namely
+  how much an estimate moves with analytic choices, and how strong signals
+  of other drugs can hide a signal.
+
+**What this repo adds, and what it lacks.** Compared with those tools, the
+additions here are small and specific: the measurements on four concrete
+pairs, the case-by-case reconciliation of openFDA against the ASCII files,
+the run record with `--replay`, and the tests. It has no drug dictionary
+(names are matched as normalized text), no EBGM, and no MedDRA hierarchy
+(term groups are hand-made lists). **For real analyses, use the tools above.**
+
 ## Future work
 
 The quarterly files are already implemented (see above). Pending:
@@ -735,3 +774,23 @@ The quarterly files are already implemented (see above). Pending:
   to model specification can demonstrate the instability of observational
   associations. *J Clin Epidemiol.* 2015;68(9):1046–1058.
   doi:10.1016/j.jclinepi.2015.05.029
+- Maignen F, Hauben M, Hung E, Van Holle L, Dogné JM. Assessing the extent
+  and impact of the masking effect of disproportionality analyses on two
+  spontaneous reporting systems databases. *Pharmacoepidemiol Drug Saf.*
+  2014;23(2):195–207. doi:10.1002/pds.3529
+- Fusaroli M, Salvo F, Begaud B, et al. The Reporting of a
+  Disproportionality Analysis for Drug Safety Signal Detection Using
+  Individual Case Safety Reports in PharmacoVigilance (READUS-PV):
+  Development and Statement. *Drug Saf.* 2024;47(6):575–584.
+  doi:10.1007/s40264-024-01421-9
+- Fusaroli M, Giunchi V, Battini V, et al. Enhancing Transparency in Defining
+  Studied Drugs: The Open-Source Living DiAna Dictionary for Standardizing
+  Drug Names in the FAERS. *Drug Saf.* 2024;47(3):271–284.
+  doi:10.1007/s40264-023-01391-4
+- Böhm R, von Hehn L, Herdegen T, et al. OpenVigil FDA – Inspection of U.S.
+  American Adverse Drug Events Pharmacovigilance Data and Novel Clinical
+  Applications. *PLoS One.* 2016;11(6):e0157753.
+  doi:10.1371/journal.pone.0157753
+- Khaleel MA, Khan AH, Ghadzi SMS, Adnan AS, Abdallah QM. A Standardized
+  Dataset of a Spontaneous Adverse Event Reporting System. *Healthcare
+  (Basel).* 2022;10(3):420. doi:10.3390/healthcare10030420
