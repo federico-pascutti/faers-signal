@@ -23,8 +23,41 @@ use (see [FAERS quarterly files](#faers-quarterly-files-ascii)).
 
 **The question it explores:** how much does the PRR of the same drug-event
 pair change with three analyst decisions: the drug's role, the composition
-of the drug class, and the grouping of event terms? The repo measures how
-much.
+of the drug class, and the grouping of event terms? The repo measures this
+in four known drug-event pairs.
+
+## How sensitivity is measured
+
+This is a **one-factor-at-a-time** sensitivity analysis. One decision is
+changed, everything else stays fixed, the PRR is recalculated, and the
+ratio between the two PRRs is reported.
+
+- **Drug role:** PRR counting the drug only as suspect / PRR counting it in
+  any role, for each pair.
+- **Event-term grouping:** PRR of the term group / PRR of the single
+  Preferred Term (PT).
+- **Class composition:** this is a different metric. It does not compare
+  two versions of one decision. It is the max/min ratio of the PRR across
+  the drugs of the class that have at least 30 cases.
+
+No weight is assigned to any decision.
+
+**Choices made by this project, without literature support:**
+
+- the four pairs (anti-TNF + tuberculosis; NSAIDs + GI haemorrhage, gastric
+  ulcer and melaena), chosen because they are known signals;
+- the floor of 30 cases for the class-composition ratio;
+- the event-term groups, which are this project's own lists, **not MedDRA
+  SMQs**;
+- the ±20% tolerance of the known-truth tests;
+- the ±15% tolerance of the openFDA vs ASCII test.
+
+**Limitations of the method:**
+
+- four pairs do not support generalization;
+- changing one factor at a time does not detect interactions between
+  decisions;
+- the three axes use different metrics and are **not directly comparable**.
 
 ## Sensitivity results
 
@@ -121,12 +154,22 @@ changed with `--min-cases`.
 | NSAIDs + gastric ulcer  | 3,709 | 6.33 (6.11–6.56) | 5,158 (`gastric_ulcer`, 5 PTs) | 6.62 (6.42–6.82) | 1.05 |
 
 Grouping almost doubles the tuberculosis cases, but the PRR changes by 2%.
-It is the axis that moves the PRR least: it mainly gains precision.
+In these three pairs, grouping mainly gains precision (narrower CIs).
 
-**In summary:** on these data, class composition (up to ×5.5 between
-members with at least 30 cases) and drug role (×1.6–1.8 in the NSAID
-class, up to ×3.1 for an individual drug, but only ×1.01 for anti-TNF)
-move the PRR much more than event-term grouping (up to ×1.15).
+### What was measured in these four pairs
+
+- **Class composition** (max/min across members with ≥ 30 cases): 5.2 for
+  anti-TNF + tuberculosis; between 1.9 and 5.5 for the three NSAID pairs.
+- **Drug role** (suspect only / any role): 1.01 for anti-TNF + tuberculosis;
+  1.59 to 1.80 for the NSAID class; up to 3.09 for an individual drug
+  (piroxicam + melaena).
+- **Event-term grouping** (group / single PT): 1.02 to 1.15.
+
+These numbers describe four pairs and one snapshot. The class-composition
+figure is a spread across drugs, while the other two are ratios between two
+versions of one decision, so the three axes should not be ranked against
+each other on this basis. A full grid of decision combinations would be
+needed for that (see [Future work](#future-work)).
 
 ## openFDA's role filter does not filter by role (known limitation, measured here)
 
@@ -659,6 +702,11 @@ each decision.
 
 The quarterly files are already implemented (see above). Pending:
 
+- **Full grid of decision combinations.** Instead of one factor at a time,
+  run every combination of decisions ("vibration of effects", Patel,
+  Burford and Ioannidis, *J Clin Epidemiol* 2015) and decompose the
+  variation of log(PRR) by decision. That would give a grounded answer to
+  which decision weighs most.
 - **Cross the sensitivity axes with the quarterly files.** Exact role is
   already a row filter; the role axis still has to be measured for any drug
   and class, and crossed with the class and term axes.
@@ -683,3 +731,7 @@ The quarterly files are already implemented (see above). Pending:
 - Bate A, Lindquist M, Edwards IR, et al. A Bayesian neural network method
   for adverse drug reaction signal generation. *Eur J Clin Pharmacol.*
   1998;54(4):315–321. doi:10.1007/s002280050466
+- Patel CJ, Burford B, Ioannidis JPA. Assessment of vibration of effects due
+  to model specification can demonstrate the instability of observational
+  associations. *J Clin Epidemiol.* 2015;68(9):1046–1058.
+  doi:10.1016/j.jclinepi.2015.05.029
