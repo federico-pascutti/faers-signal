@@ -4,12 +4,12 @@ Señales establecidas que el pipeline tiene que encontrar en FAERS, corriendo
 contra las fixtures de openFDA guardadas en disco (foto del 2026-12-04).
 
 Tolerancias (explícitas):
-  - AINEs (valores "~X" de la consigna original): X ± 20 % relativo. Los
+  - AINEs (valores de referencia aproximados, "~X"): X ± 20 % relativo. Los
     valores de referencia NO tienen fuente bibliográfica verificada y el
     ±20 % es una elección del proyecto, no de la literatura (ver docs/DECISIONS.md).
-  - anti-TNF + tuberculosis: el rango 6,9–7,5 de la consigna original salió
-    del README de otro repo, no de un paper, y se eliminó. En su lugar hay
-    dos tests que afirman qué mide ESTE pipeline (ver abajo).
+  - anti-TNF + tuberculosis: tuve un rango de referencia de 6,9–7,5, pero
+    salió del README de otro repo, no de un paper, así que lo eliminé. Elegí
+    reemplazarlo por dos tests que afirman qué mide ESTE pipeline (ver abajo).
 
 Todos los pares se calculan con drug_role="any" explícito.
 """
