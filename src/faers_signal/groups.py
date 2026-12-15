@@ -1,7 +1,7 @@
 """Clases de drogas predefinidas (nombres genéricos tal como los indexa openFDA).
 
 La composición de cada clase es una DECISIÓN analítica y cambia los
-resultados: ver NOTAS.md.
+resultados: ver docs/DECISIONS.md.
 """
 
 DRUG_GROUPS: dict[str, list[str]] = {

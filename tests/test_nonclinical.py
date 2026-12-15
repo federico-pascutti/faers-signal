@@ -23,7 +23,7 @@ def test_is_non_clinical():
     assert is_non_clinical("off label use")
     assert not is_non_clinical("MELAENA")
     # Indicaciones y empeoramiento de la condición son clínicos (aunque
-    # confundan): no se filtran. Ver NOTAS.md.
+    # confundan): no se filtran. Ver docs/DECISIONS.md.
     assert not is_non_clinical("CONDITION AGGRAVATED")
     assert not is_non_clinical("RHEUMATOID ARTHRITIS")
 

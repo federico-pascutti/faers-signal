@@ -54,7 +54,7 @@ def test_especificidad_aumentar_d_cambia_ror():
 
     NOTA: la consigna pedía además que aumentar d NO cambie el PRR. Eso es
     algebraicamente falso: d aparece en el denominador c/(c+d) del PRR. Ver
-    NOTAS.md. Lo que sí vale, y testeamos, es que:
+    docs/DECISIONS.md. Lo que sí vale, y testeamos, es que:
       - el ROR cambia en proporción exacta a d (ROR = a*d/(b*c) es lineal en d);
       - el PRR cambia mucho menos que el ROR cuando d >> c, porque c/(c+d)
         apenas se mueve.

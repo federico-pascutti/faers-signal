@@ -1,7 +1,7 @@
 """Primer eje de sensibilidad: rol de la droga (any vs suspect).
 
 Corre contra fixtures. Las cifras que se afirman son las que mide ESTE
-pipeline sobre la foto de openFDA del 2026-12-04; ver NOTAS.md.
+pipeline sobre la foto de openFDA del 2026-12-04; ver docs/DECISIONS.md.
 """
 
 import pytest
