@@ -706,8 +706,7 @@ Existing tools and resources, and what each one does:
 - **[`faers`](https://bioconductor.org/packages/faers/)** (Bioconductor,
   R): downloads and parses the quarterly files, standardizes with MedDRA,
   deduplicates, and computes ROR, PRR, chi-squared, BCPNN, shrinkage O/E,
-  Fisher's test and EBGM. Drug-name standardization with RxNorm: `TODO:
-  verify` (not stated in the package documentation I could read).
+  Fisher's test and EBGM.
 - **[DiAna](https://github.com/fusarolimichele/DiAna_package)** (R) and the
   **DiAna dictionary** (Fusaroli et al., *Drug Saf.* 2024): cleaned FAERS
   quarters, and a mapping of free-text drug names to active ingredients and
