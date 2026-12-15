@@ -78,9 +78,9 @@ seconds. `--drug-role suspect` is exact, but it traverses every report of
 the drug: a few minutes for a small drug, about an hour for the anti-TNF
 class.
 
-**Note:** openFDA cannot express "suspect only" as a query: the obvious
-query fails silently. See
-[openFDA's role filter fails silently](#openfdas-role-filter-fails-silently).
+**Note:** openFDA cannot express "suspect only" as a query, and the obvious
+query returns a wrong count without any error. See
+[openFDA's role filter does not filter by role](#openfdas-role-filter-does-not-filter-by-role-known-limitation-measured-here).
 
 ### 2. Class composition: is the signal the class's or one member's?
 
@@ -128,10 +128,9 @@ members with at least 30 cases) and drug role (×1.6–1.8 in the NSAID
 class, up to ×3.1 for an individual drug, but only ×1.01 for anti-TNF)
 move the PRR much more than event-term grouping (up to ×1.15).
 
-## openFDA's role filter fails silently
+## openFDA's role filter does not filter by role (known limitation, measured here)
 
-This is the most important finding of this repo. To count a drug only when
-it was reported as **suspect**, the natural
+To count a drug only when it was reported as **suspect**, the natural
 openFDA query is:
 
 ```
@@ -157,15 +156,22 @@ and the query says it was suspect in 99.8% of its reports. Its exact count
 is not measured here; ketoprofen and piroxicam, which are, show the size of
 the error.
 
-**Why it is silent.** The query is valid, openFDA answers `200 OK` and
+**Why it gives no error.** The query is valid, openFDA answers `200 OK` and
 the number is plausible. The cause is how `patient.drug` is indexed. It is
 an array with one object per drug, but the index does not keep which role
 belongs to which drug within a report: it stores the list of all names and
 the list of all roles separately. So `generic_name:"x" AND
 drugcharacterization:1` matches if "x" is in the first list and "1" is in
-the second, even when they belong to different drugs. (openFDA is built on
-Elasticsearch, and this matches how Elasticsearch indexes by default arrays
-of objects that are not declared `nested`.)
+the second, even when they belong to different drugs.
+
+**The mechanism is known.** openFDA is built on Elasticsearch, and this is
+how Elasticsearch indexes arrays of objects that are not mapped as
+[`nested`](https://www.elastic.co/guide/en/elasticsearch/reference/current/nested.html):
+the association between fields of the same object is lost. Tools that work
+from the quarterly files avoid the problem because each DRUG row carries its
+own role. I have not seen openFDA's index mapping; the numbers above are
+consistent with this mechanism. What this repo adds is only the
+**measurement** of the effect on concrete drugs and pairs.
 
 **How much it matters.** For piroxicam + melaena:
 
@@ -190,7 +196,8 @@ pin this behaviour. If openFDA changed its indexing, they would fail, and
 someone would need to look.
 
 > [!WARNING]
-> **openFDA's generic-name search can also miss cases.**
+> **openFDA's generic-name search can also miss cases (a case-by-case
+> measurement for one pair).**
 > This repo searches the drug in `patient.drug.openfda.generic_name`, a
 > field that only exists if openFDA could harmonize the product against the
 > US SPL.
@@ -220,7 +227,7 @@ someone would need to look.
 > **135** in the quarterly files. See
 > [Comparison with openFDA](#comparison-with-openfda).
 >
-> The openFDA figures in this
+> This is one pair, not a general estimate. The openFDA figures in this
 > README were not recalculated: they may undercount products that openFDA
 > does not harmonize. Details in [NOTAS.md](NOTAS.md).
 
@@ -517,7 +524,7 @@ What to know about each decision:
   `drug_names` includes brands, use `drug_fields = "both"`.
 - **Exact role.** It counts the DRUG row that matches by name, with *its*
   `ROLE_COD`: exactly what openFDA does not allow (see
-  [openFDA's role filter fails silently](#openfdas-role-filter-fails-silently)).
+  [openFDA's role filter does not filter by role](#openfdas-role-filter-does-not-filter-by-role-known-limitation-measured-here)).
 - **Which date defines the period.** It is always read from the version
   chosen by deduplication:
   - `fda_dt`: when FDA received that version. Equivalent to openFDA's
