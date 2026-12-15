@@ -1109,7 +1109,7 @@ with mutually exclusive categories, in this order:
   `requires-python = ">=3.12"`, and CI uses 3.12.
 - **Default branch:** `main` (renamed from `master`).
 - **License:** MIT.
-- **No CI badge** in the README yet.
+- **CI badge** in the README, for the `tests` workflow on `main`.
 - **Clean-clone check.** I repeated the CI conditions: clean clone,
   **non-editable** install in a fresh 3.12 environment, and pytest with the
   network blocked. Result: 129/129. I checked this because the package

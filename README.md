@@ -6,6 +6,8 @@
 
 # faers-signal
 
+[![tests](https://github.com/federico-pascutti/faers-signal/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/federico-pascutti/faers-signal/actions/workflows/tests.yml)
+
 **What this is.** A learning and replication project. It reimplements the
 standard processing of FAERS (the FDA Adverse Event Reporting System), from
 both the public openFDA API and the FDA's quarterly ASCII files. The focus
