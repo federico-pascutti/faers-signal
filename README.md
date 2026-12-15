@@ -10,7 +10,7 @@
 standard processing of FAERS (the FDA Adverse Event Reporting System), from
 both the public openFDA API and the FDA's quarterly ASCII files. The focus
 is on making each analyst decision explicit, configurable and traceable. It
-is not a new tool and it does not report a discovery. For real analyses, use
+is not a new tool and it does not claim new results. For real analyses, use
 the established tools listed under [Related work](#related-work).
 
 *Language note: this README and [docs/DECISIONS.md](docs/DECISIONS.md) are
